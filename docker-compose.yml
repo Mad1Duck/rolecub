@@ -1,0 +1,94 @@
+# DEVELOPMENT: semuanya lokal. Tidak ada login, jadi jangan buka port-nya ke luar 127.0.0.1.
+name: loker-radar
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: loker
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5436}:5432"
+    volumes:
+      - loker_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d loker"]
+      interval: 3s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    # antrean dan jadwal ikut tersimpan
+    command: redis-server --appendonly yes
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6386}:6379"
+    volumes:
+      - loker_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  migrate:
+    build: { context: ., dockerfile: apps/api/Dockerfile, target: api }
+    command: bun x drizzle-kit migrate --config drizzle.config.ts
+    environment: &app-env
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PORT: 3000
+      DATABASE_URL: postgresql://app:app@postgres:5432/loker
+      REDIS_URL: redis://redis:6379
+      LOG_REQUESTS: ${LOG_REQUESTS:-true}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    build: { context: ., dockerfile: apps/api/Dockerfile, target: api }
+    environment:
+      <<: *app-env
+      # hanya API yang memegang kuncinya
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-claude-opus-5-6}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Diperbarui terpisah lewat `bun run docker:pekerja`, supaya pengambilan tidak terputus saat API atau web diperbarui.
+  pekerja:
+    build: { context: ., dockerfile: apps/api/Dockerfile, target: pekerja }
+    environment:
+      <<: *app-env
+      RADAR_OTOMATIS: ${RADAR_OTOMATIS:-true}
+      RADAR_JADWAL: ${RADAR_JADWAL:-0 6 * * *}
+    volumes:
+      - loker_radar_data:/app/apps/radar/data
+      # kriteria bisa diubah tanpa build ulang
+      - ./apps/radar/loker.toml:/app/apps/radar/loker.toml:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build: { context: ., dockerfile: apps/web/Dockerfile }
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8088}:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  loker_postgres_data:
+  loker_redis_data:
+  loker_radar_data:

@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "paths": { "@app/*": ["./src/*"] }
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts"]
+}

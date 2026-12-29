@@ -1,0 +1,189 @@
+import { type Lowongan, type StatusAi, type StatusLamar, TARGET_LAMARAN } from "@loker/core";
+import { Button, cn, Input } from "@loker/ui";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Gagal } from "./components";
+import { Maskot } from "./components/Maskot";
+import { Pengambilan } from "./components/Pengambilan";
+import { desktop } from "./desktop";
+import { BilahFormulir } from "./features/ai/BilahFormulir";
+import { PanelCv } from "./features/ai/PanelCv";
+import { BarisNilai } from "./features/ai/Penilaian";
+import { Daftar } from "./features/lowongan/Daftar";
+import { Detail } from "./features/lowongan/Detail";
+import { type Simpan, useLowongan } from "./features/lowongan/useLowongan";
+import { useLive } from "./useLive";
+import { useLebar, usePilihan } from "./usePilihan";
+
+const cocok = (b: Lowongan) => b.hasil.some((h) => h.status === "cocok");
+const terkirim = (b: Lowongan) => !!b.lamaran && b.lamaran.tahap !== "disimpan";
+
+const SARINGAN = {
+  semua: { nama: "Semua", uji: () => true },
+  cocok: { nama: "Cocok", uji: cocok },
+  cek: { nama: "Perlu dicek", uji: (b: Lowongan) => b.hasil.length > 0 && !cocok(b) },
+  disimpan: { nama: "Disimpan", uji: (b: Lowongan) => b.lamaran?.tahap === "disimpan" },
+  dilamar: { nama: "Dilamar", uji: terkirim },
+};
+type Saringan = keyof typeof SARINGAN;
+
+const NAMA_PENCARIAN: Record<string, string> = { uiux: "UI/UX", engineer: "Engineer" };
+
+/** Panel dari bawah untuk layar kecil. `dialog` bawaan browser mengurus fokus, Escape, dan latar yang tidak bisa disentuh. */
+function PanelBawah({ children, onTutup }: { children: React.ReactNode; onTutup: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    dialog.current!.showModal();
+    document.body.style.overflow = "hidden";
+    return () => void (document.body.style.overflow = "");
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      aria-label="Detail lowongan"
+      onCancel={(event) => (event.preventDefault(), onTutup())}
+      onClick={(event) => event.target === dialog.current && onTutup()}
+      className="panel-bawah fixed inset-x-0 top-auto bottom-0 m-0 h-[90dvh] max-h-none w-full max-w-none overflow-y-auto overscroll-contain rounded-t-xl bg-white">
+      {children}
+    </dialog>
+  );
+}
+
+/** Formulir yang terbuka di aplikasi desktop. Begitu terkirim, tahapnya diubah ke Dilamar. */
+function Formulir({ baris, simpan }: { baris?: Lowongan[]; simpan: Simpan }) {
+  const { data: lamar } = useLive<StatusLamar>("/lamar");
+  const tercatat = useRef("");
+  const catat = useCallback(() => {
+    const b = baris?.find((x) => x.id === lamar?.id);
+    if (b && !terkirim(b)) void simpan(b.id, { tahap: "dilamar", catatan: b.lamaran?.catatan ?? "" });
+  }, [baris, lamar?.id, simpan]);
+  useEffect(() => {
+    if (lamar?.keadaan !== "terkirim" || tercatat.current === lamar.id) return;
+    tercatat.current = lamar.id;
+    catat();
+  }, [lamar, catat]);
+  return lamar && <BilahFormulir lamar={lamar} onTerkirim={catat} />;
+}
+
+export default function App() {
+  const [versi, setVersi] = useState(0);
+  const { baris, error, reload, simpan } = useLowongan(versi);
+  const [saringan, setSaringan] = useState<Saringan>("semua");
+  const [pencarian, setPencarian] = useState("");
+  const [cari, setCari] = useState("");
+  const [urut, setUrut] = useState<"cv" | "baru">("cv");
+  const [bukaCv, setBukaCv] = useState(false);
+  const { data: ai, setData: setAi } = useLive<StatusAi>("/ai");
+  const lebar = useLebar();
+  const { id, buka, tutup } = usePilihan(lebar);
+
+  const semuaPencarian = useMemo(() => [...new Set(baris?.flatMap((b) => b.hasil.map((h) => h.pencarian)))].sort(), [baris]);
+  const kata = cari.trim().toLowerCase();
+  // angka di saringan mengikuti pencarian dan kata yang dipilih
+  const dasar = (baris ?? []).filter((b) => (!pencarian || b.hasil.some((h) => h.pencarian === pencarian)) && (!kata || `${b.judul} ${b.perusahaan} ${b.lokasi}`.toLowerCase().includes(kata)));
+  const adaNilai = !!baris?.some((b) => b.kecocokan);
+  const skor = (b: Lowongan) => (urut === "cv" ? (b.kecocokan?.skor ?? -1) : 0);
+  // sort stabil: yang skornya sama tetap terbaru dulu
+  const tampil = dasar.filter(SARINGAN[saringan].uji).sort((a, b) => skor(b) - skor(a));
+
+  const dibuka = baris?.find((b) => b.id === id);
+  // di layar lebar kolom kanan tidak dibiarkan kosong
+  const terpilih = dibuka ?? (lebar ? tampil[0] : undefined);
+  // halaman ikut detailnya bergulir, jadi lowongan lain dibaca dari atas
+  const idTampil = lebar ? terpilih?.id : undefined;
+  useEffect(() => {
+    if (idTampil) window.scrollTo(0, 0);
+  }, [idTampil]);
+  const segarkan = useCallback(() => setVersi((n) => n + 1), []);
+  // satu penilaian selesai, atau CV berganti: skornya diambil lagi
+  const tandaNilai = ai && `${ai.menilai.length} ${ai.cv?.diunggah}`;
+  const tandaLama = useRef<string>(undefined);
+  useEffect(() => {
+    if (tandaNilai && tandaLama.current && tandaLama.current !== tandaNilai) segarkan();
+    tandaLama.current = tandaNilai;
+  }, [tandaNilai, segarkan]);
+
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-6xl flex-col lg:px-6">
+      <header className="z-10 flex flex-wrap items-center gap-x-2 gap-y-1 bg-white px-5 pt-3 lg:sticky lg:top-0 lg:h-14 lg:gap-x-3 lg:px-0 lg:pt-0">
+        <h1 className="text-lg font-bold">Loker Radar</h1>
+        {baris && (
+          <span className="text-[13px] text-muted max-sm:hidden">
+            {baris.filter(terkirim).length}/{TARGET_LAMARAN} dilamar
+          </span>
+        )}
+        <Pengambilan onHasil={segarkan} />
+        <Button variant="outline" className="max-lg:px-2.5" disabled={!ai} onClick={() => setBukaCv(true)}>
+          CV
+        </Button>
+      </header>
+
+      <div className="z-10 flex flex-col gap-2 border-b bg-white px-5 py-3 lg:sticky lg:top-14 lg:h-14 lg:flex-row lg:items-center lg:gap-10 lg:px-0 lg:py-0">
+        <div className="flex gap-2 lg:w-88 lg:shrink-0 lg:pr-3">
+          <Input type="search" className="flex-1" maxLength={100} aria-label="Cari judul, perusahaan, atau lokasi" placeholder="Cari" value={cari} onChange={(e) => setCari(e.target.value)} />
+          <select aria-label="Pencarian" className="h-10 rounded-lg border bg-white px-2 text-base font-medium lg:h-9 lg:text-sm" value={pencarian} onChange={(e) => setPencarian(e.target.value)}>
+            <option value="">Semua posisi</option>
+            {semuaPencarian.map((p) => (
+              <option key={p} value={p}>
+                {NAMA_PENCARIAN[p] ?? p}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex min-w-0 items-center gap-2 lg:flex-1">
+        <div role="group" aria-label="Saringan" className="-ml-5 flex min-w-0 flex-1 gap-1 overflow-x-auto py-0.5 pl-5 lg:ml-0 lg:pl-0.5">
+          {Object.entries(SARINGAN).map(([kunci, { nama, uji }]) => (
+            <button
+              key={kunci}
+              type="button"
+              aria-pressed={saringan === kunci}
+              onClick={() => setSaringan(kunci as Saringan)}
+              className={cn("h-10 shrink-0 cursor-pointer rounded-lg px-3 font-semibold whitespace-nowrap lg:h-9", saringan === kunci ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface hover:text-ink")}>
+              {nama} <span className="tabular-nums">{dasar.filter(uji).length}</span>
+            </button>
+          ))}
+        </div>
+        {adaNilai && (
+          <select aria-label="Urutan" className="h-10 shrink-0 rounded-lg border bg-white px-2 text-base font-medium lg:h-9 lg:text-sm" value={urut} onChange={(e) => setUrut(e.target.value as typeof urut)}>
+            <option value="cv">Skor CV</option>
+            <option value="baru">Terbaru</option>
+          </select>
+        )}
+        </div>
+      </div>
+
+      <main className="flex flex-1 items-start">
+        <section aria-label="Daftar lowongan" className={cn("w-full", terpilih && "lg:sticky lg:top-28 lg:h-[calc(100dvh-7rem)] lg:w-88 lg:shrink-0 lg:overflow-y-auto lg:border-r")}>
+          {ai && !!baris?.length && <BarisNilai ai={ai} data={baris} onUbah={setAi} onCv={() => setBukaCv(true)} />}
+          {error && !baris ? (
+            <Gagal pesan={error} onRetry={reload} />
+          ) : !baris ? (
+            <p className="p-6 text-muted">Memuat</p>
+          ) : tampil.length ? (
+            <Daftar data={tampil} dipilih={terpilih?.id} onBuka={buka} simpan={simpan} />
+          ) : (
+            <div className="flex flex-col items-center gap-4 px-6 py-16 text-center text-muted">
+              <Maskot className="w-24" />
+              {baris.length ? "Tidak ada lowongan di saringan ini." : "Belum ada lowongan. Yang ditemukan muncul di sini selama pengambilan berjalan."}
+            </div>
+          )}
+        </section>
+        {terpilih && lebar && (
+          <section aria-label="Detail lowongan" key={terpilih.id} className="min-w-0 flex-1"
+            onWheel={() => dibuka || buka(terpilih.id)}
+            // yang sedang dibaca atau diisi tidak berganti sendiri saat ada lowongan baru
+            onFocusCapture={() => dibuka || buka(terpilih.id)}
+            onPointerDown={() => dibuka || buka(terpilih.id)}>
+            <Detail baris={terpilih} simpan={simpan} ai={ai} onAi={setAi} onCv={() => setBukaCv(true)} />
+          </section>
+        )}
+      </main>
+      {dibuka && !lebar && (
+        <PanelBawah key={dibuka.id} onTutup={tutup}>
+          <Detail baris={dibuka} simpan={simpan} ai={ai} onAi={setAi} onCv={() => setBukaCv(true)} onTutup={tutup} />
+        </PanelBawah>
+      )}
+      {desktop && <Formulir baris={baris} simpan={simpan} />}
+      {bukaCv && ai && <PanelCv ai={ai} onUbah={setAi} onTutup={() => setBukaCv(false)} />}
+    </div>
+  );
+}

@@ -1,0 +1,114 @@
+/** Menyeragamkan lowongan dari tiap sistem, lalu menyaringnya menurut kriteria. */
+import type { Status } from "@loker/core";
+import { decodeHTML } from "entities";
+import type { Sistem } from "./papan";
+import type { Pencarian } from "./kriteria";
+
+export type Bentuk = "full-time" | "part-time" | "kontrak" | "magang";
+export type Mentah = { judul: string; lokasi: string; remote: boolean; bentuk: Bentuk | ""; posting: string; tenggat: string; link: string; isi: string };
+
+/** Huruf kecil tanpa tanda baca, diapit spasi, supaya "asia" tidak cocok dengan "Malaysia". */
+export const kata = (teks?: string | null) => ` ${(teks ?? "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase()} `;
+const ada = (daftar: readonly string[], teks?: string | null) => {
+  const t = kata(teks);
+  return daftar.some((d) => t.includes(kata(d)));
+};
+
+/** Buang spasi berlebih; paling banyak satu baris kosong, dan poin-poin berurutan tanpa baris kosong. */
+export const rapat = (teks?: string | null) =>
+  (teks ?? "")
+    .split(/\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]/)
+    .map((b) => b.replace(/[^\S\n]+/g, " ").trim())
+    .join("\n")
+    .replace(/^•\s*$\n?/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/^(•.*)\n\n(?=•)/gm, "$1\n")
+    .trim();
+
+/** HTML menjadi teks dengan paragraf dan poin yang tetap terpisah. */
+export function polos(html?: string | null) {
+  let h = html ?? "";
+  if (!h.includes("<")) h = decodeHTML(h); // Greenhouse mengirim HTML yang di-escape
+  const t = h
+    .replace(/<(script|style)\b.*?<\/\1>/gis, " ")
+    .replace(/\s+/g, " ")
+    .replace(/<li\b[^>]*>\s*(?:<(?:p|div|span)\b[^>]*>\s*)*/gi, "\n• ")
+    .replace(/<br\b[^>]*>/gi, "\n")
+    .replace(/<\/?(p|div|h[1-6]|ul|ol|table|tr|section|blockquote|hr)\b[^>]*>/gi, "\n\n")
+    .replace(/<[^>]+>/g, "");
+  return rapat(decodeHTML(t));
+}
+
+const KATA_BENTUK: Record<Bentuk, string> = {
+  kontrak: "contract(?:or)?|freelance|temporary|temp|fixed[ -]term",
+  "part-time": "part[ -]?time",
+  magang: "intern(?:ship)?",
+  "full-time": "full[ -]?time|permanent",
+};
+const POLA_BENTUK = Object.entries(KATA_BENTUK).map(([bentuk, k]) => [bentuk as Bentuk, new RegExp(`^(?:(?:remote )?(?:\\d+[ -]?months? )?(?:${k})(?: (?:role|position|basis|only|to hire|contract|\\d+[ -]?months?|remote))*)$`, "i")] as const);
+
+/** Bentuk kerja dari judul, hanya kalau berdiri sendiri: "Engineer (Contract)" ya, "Smart Contract Engineer" tidak. */
+export function bentukJudul(judul: string): Bentuk | "" {
+  for (const bagian of judul.split(/[()[\],|/:–—]|\s-\s/)) for (const [bentuk, pola] of POLA_BENTUK) if (pola.test(bagian.trim())) return bentuk;
+  return "";
+}
+
+const JENIS: [string, Bentuk][] = [
+  [" intern", "magang"], [" part time ", "part-time"], [" parttime ", "part-time"], [" contract", "kontrak"], [" temporary ", "kontrak"],
+  [" freelance ", "kontrak"], [" full time ", "full-time"], [" fulltime ", "full-time"], [" permanent ", "full-time"],
+];
+const jenis = (teks?: string | null) => JENIS.find(([pola]) => kata(teks).includes(pola))?.[1] ?? "";
+const BENTUK_ASHBY: Record<string, Bentuk> = { FullTime: "full-time", PartTime: "part-time", Contract: "kontrak", Temporary: "kontrak", Intern: "magang" };
+
+function wajib(x: unknown, nama: string): string {
+  if (typeof x !== "string") throw new Error(`${nama} tidak ada`);
+  return x;
+}
+
+function baca(sistem: Sistem, x: any): Mentah | null {
+  if (sistem === "greenhouse") {
+    const lokasi = x.location?.name || "";
+    return {
+      judul: wajib(x.title, "title"), lokasi, remote: ada(["remote", "home based", "anywhere", "worldwide"], lokasi), bentuk: "",
+      posting: (x.first_published || "").slice(0, 10), tenggat: (x.application_deadline || "").slice(0, 10), link: wajib(x.absolute_url, "absolute_url"), isi: polos(x.content),
+    };
+  }
+  if (sistem === "ashby") {
+    if (x.isListed === false) return null;
+    const lokasi = [...new Set([x.location, ...(x.secondaryLocations || []).map((s: any) => s.location)].filter(Boolean))].join("; ");
+    return {
+      // isRemote juga benar untuk hybrid, jadi hanya dipakai kalau workplaceType kosong
+      judul: wajib(x.title, "title"), lokasi, remote: (x.workplaceType || (x.isRemote ? "Remote" : "")) === "Remote", bentuk: BENTUK_ASHBY[x.employmentType] ?? "",
+      posting: (x.publishedAt || "").slice(0, 10), tenggat: "", link: wajib(x.jobUrl, "jobUrl"), isi: rapat(x.descriptionPlain),
+    };
+  }
+  const c = x.categories || {};
+  const bagian = (x.lists || []).map((s: any) => `${s.text || ""}\n${polos(s.content)}`);
+  return {
+    judul: wajib(x.text, "text"), lokasi: (c.allLocations?.length ? c.allLocations : [c.location || ""]).join("; "), remote: x.workplaceType === "remote", bentuk: jenis(c.commitment),
+    posting: x.createdAt ? new Date(x.createdAt).toISOString().slice(0, 10) : "", tenggat: "", link: wajib(x.hostedUrl, "hostedUrl"),
+    isi: rapat([x.descriptionPlain || "", ...bagian, x.additionalPlain || ""].join("\n\n")),
+  };
+}
+
+/** Satu lowongan dalam bentuk yang sama untuk semua sistem. null kalau tidak ditampilkan perusahaannya. */
+export function rapikan(sistem: Sistem, x: unknown): Mentah | null {
+  const b = baca(sistem, x);
+  return b && { ...b, bentuk: b.bentuk || bentukJudul(b.judul) };
+}
+
+const NETRAL = new Set("remote fully 100 home based work from location locations flexible first or hybrid".split(" "));
+
+/** cocok = wilayahnya disebut; cek = hanya "Remote"; null = wilayah lain. */
+export function statusLokasi(lokasi: string, menerima: readonly string[]): Status | null {
+  if (ada(menerima, lokasi)) return "cocok";
+  return kata(lokasi).split(" ").some((k) => k && !NETRAL.has(k)) ? null : "cek";
+}
+
+/** Status kalau lolos semua saringan, null kalau gugur. */
+export function saring(b: Omit<Mentah, "isi" | "tenggat">, p: Pencarian, hari: string): Status | null {
+  if (!ada(p.judul, b.judul) || ada(p.judul_dikecualikan, b.judul)) return null;
+  if (!b.posting || (Date.parse(hari) - Date.parse(b.posting)) / 86_400_000 > p.umur_maksimal_hari) return null;
+  if (!b.remote || (b.bentuk && !p.bentuk.includes(b.bentuk))) return null;
+  return statusLokasi(b.lokasi, p.menerima);
+}

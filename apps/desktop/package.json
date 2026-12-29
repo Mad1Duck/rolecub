@@ -1,0 +1,56 @@
+{
+  "name": "loker-radar-desktop",
+  "productName": "Loker Radar",
+  "version": "0.1.0",
+  "description": "Mencari lowongan remote, menilai kecocokannya dengan CV, dan menyiapkan lamaran.",
+  "author": "Loker Radar",
+  "private": true,
+  "type": "module",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "node scripts/build.mjs && node scripts/licenses.mjs",
+    "start": "bun run build && electron .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsx --test test/*.test.ts",
+    "dist": "bun run build && electron-builder --publish never"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@loker/core": "workspace:*",
+    "@types/node": "^24.0.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "entities": "^6.0.1",
+    "esbuild": "^0.28.2",
+    "hono": "^4.6.14",
+    "smol-toml": "^1.4.2",
+    "tsx": "^4.23.18",
+    "typescript": "^5.7.2",
+    "zod": "^4.5.4"
+  },
+  "build": {
+    "appId": "app.lokerradar.desktop",
+    "files": [
+      "dist/**",
+      "package.json"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "release"
+    },
+    "npmRebuild": false,
+    "electronLanguages": [
+      "en-US",
+      "id"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

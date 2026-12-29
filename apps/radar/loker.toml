@@ -1,0 +1,24 @@
+# Pengaturan Loker Radar. Ubah, simpan, lalu jalankan: python radar.py
+# Tambah pencarian dengan menyalin satu blok [[pencarian]].
+
+[umum]
+sumber = ["greenhouse", "lever", "lever-eu", "ashby"]
+jumlah_papan = 1000        # papan yang berisi lowongan, diambil acak
+benih = 1                  # angka sama = sampel perusahaan yang sama
+abaikan_perusahaan = ["jobgether"]   # agregator, bukan perusahaan langsung
+
+[[pencarian]]
+nama = "uiux"
+judul = ["product designer", "ux designer", "ui designer", "ui ux", "ux ui", "web designer", "digital designer", "interaction designer", "experience designer", "visual designer", "ux lead"]
+judul_dikecualikan = ["intern", "game", "instructional", "learning", "hardware", "industrial", "researcher", "writer", "engineer"]
+bentuk = ["full-time"]     # pilihan: full-time, part-time, kontrak, magang
+menerima = ["indonesia", "apac", "asia", "asia pacific", "global", "globally", "worldwide", "anywhere"]
+umur_maksimal_hari = 30
+
+[[pencarian]]
+nama = "engineer"
+judul = ["software engineer", "software developer", "backend", "back end", "frontend", "front end", "full stack", "fullstack", "platform engineer", "web developer"]
+judul_dikecualikan = ["intern", "manager", "director", "advocate", "sales", "hardware"]
+bentuk = ["full-time"]
+menerima = ["indonesia", "apac", "asia", "asia pacific", "global", "globally", "worldwide", "anywhere"]
+umur_maksimal_hari = 30

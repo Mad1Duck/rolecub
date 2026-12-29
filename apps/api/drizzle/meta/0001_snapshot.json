@@ -1,0 +1,452 @@
+{
+  "id": "126f6e64-07d1-4557-bd18-f2c307654e05",
+  "prevId": "9936b4d7-cf34-453c-abe0-12dd82ba8165",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.cv": {
+      "name": "cv",
+      "schema": "",
+      "columns": {
+        "ruang": {
+          "name": "ruang",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "nama": {
+          "name": "nama",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "berkas": {
+          "name": "berkas",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "versi": {
+          "name": "versi",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fakta": {
+          "name": "fakta",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "diunggah": {
+          "name": "diunggah",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.draf": {
+      "name": "draf",
+      "schema": "",
+      "columns": {
+        "lowongan_id": {
+          "name": "lowongan_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "versi": {
+          "name": "versi",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "surat": {
+          "name": "surat",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "jawaban": {
+          "name": "jawaban",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "formulir": {
+          "name": "formulir",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "draf_lowongan_id_lowongan_id_fk": {
+          "name": "draf_lowongan_id_lowongan_id_fk",
+          "tableFrom": "draf",
+          "tableTo": "lowongan",
+          "columnsFrom": [
+            "lowongan_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.hasil": {
+      "name": "hasil",
+      "schema": "",
+      "columns": {
+        "lowongan_id": {
+          "name": "lowongan_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pencarian": {
+          "name": "pencarian",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "hasil_pencarian_index": {
+          "name": "hasil_pencarian_index",
+          "columns": [
+            {
+              "expression": "pencarian",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "hasil_lowongan_id_lowongan_id_fk": {
+          "name": "hasil_lowongan_id_lowongan_id_fk",
+          "tableFrom": "hasil",
+          "tableTo": "lowongan",
+          "columnsFrom": [
+            "lowongan_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "hasil_lowongan_id_pencarian_pk": {
+          "name": "hasil_lowongan_id_pencarian_pk",
+          "columns": [
+            "lowongan_id",
+            "pencarian"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.impor": {
+      "name": "impor",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "hari": {
+          "name": "hari",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.kecocokan": {
+      "name": "kecocokan",
+      "schema": "",
+      "columns": {
+        "lowongan_id": {
+          "name": "lowongan_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "versi": {
+          "name": "versi",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "skor": {
+          "name": "skor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ringkas": {
+          "name": "ringkas",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kuat": {
+          "name": "kuat",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kurang": {
+          "name": "kurang",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "kecocokan_lowongan_id_lowongan_id_fk": {
+          "name": "kecocokan_lowongan_id_lowongan_id_fk",
+          "tableFrom": "kecocokan",
+          "tableTo": "lowongan",
+          "columnsFrom": [
+            "lowongan_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.lamaran": {
+      "name": "lamaran",
+      "schema": "",
+      "columns": {
+        "lowongan_id": {
+          "name": "lowongan_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tahap": {
+          "name": "tahap",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "catatan": {
+          "name": "catatan",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "dilamar_pada": {
+          "name": "dilamar_pada",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "lamaran_lowongan_id_lowongan_id_fk": {
+          "name": "lamaran_lowongan_id_lowongan_id_fk",
+          "tableFrom": "lamaran",
+          "tableTo": "lowongan",
+          "columnsFrom": [
+            "lowongan_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.lowongan": {
+      "name": "lowongan",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "link": {
+          "name": "link",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sistem": {
+          "name": "sistem",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "perusahaan": {
+          "name": "perusahaan",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "judul": {
+          "name": "judul",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lokasi": {
+          "name": "lokasi",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bentuk": {
+          "name": "bentuk",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "posting": {
+          "name": "posting",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tenggat": {
+          "name": "tenggat",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "isi": {
+          "name": "isi",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "pertama": {
+          "name": "pertama",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "terakhir": {
+          "name": "terakhir",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "lowongan_link_unique": {
+          "name": "lowongan_link_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "link"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

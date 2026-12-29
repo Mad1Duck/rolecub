@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env*.example
+.turbo/
+*.log
+__pycache__/
+apps/radar/data/
+release/

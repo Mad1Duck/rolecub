@@ -1,0 +1,202 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { bukaDb } from "../src/db";
+import { bacaKriteria, type Kriteria } from "../src/radar/kriteria";
+import { daftar as daftarPapan, lengkapi, type Papan, papanDari } from "../src/radar/papan";
+import { dikenal, Pengambil, simpan } from "../src/radar/pengambil";
+import { jadwalTerakhir, Radar } from "../src/radar/radar";
+import { bentukJudul, polos, rapikan, saring, statusLokasi } from "../src/radar/saring";
+
+const P = { nama: "x", judul: ["product designer"], judul_dikecualikan: ["intern"], bentuk: ["full-time" as const], menerima: ["apac", "asia", "global"], umur_maksimal_hari: 30 };
+const B = { judul: "Senior Product Designer", posting: "2026-12-20", remote: true, bentuk: "full-time" as const, lokasi: "Remote, Global", link: "u" };
+
+test("saringan lowongan", () => {
+  const s = (x: object) => saring({ ...B, ...x }, P, "2026-12-28");
+  assert.equal(s({}), "cocok");
+  assert.equal(s({ judul: "Product Designer Intern" }), null);
+  assert.equal(s({ judul: "Internal Tools Product Designer" }), "cocok");
+  assert.equal(s({ posting: "2026-11-28" }), "cocok");
+  assert.equal(s({ posting: "2026-11-27" }), null);
+  assert.equal(s({ posting: "" }), null);
+  assert.equal(s({ remote: false }), null);
+  assert.equal(s({ bentuk: "kontrak" }), null);
+  assert.equal(s({ bentuk: "" }), "cocok");
+  for (const [l, h] of Object.entries({ Malaysia: null, "Remote - Southeast Asia": "cocok", Remote: "cek", "": "cek", "Remote (US)": null, "APAC; London": "cocok", "Globality HQ": null })) assert.equal(statusLokasi(l, P.menerima), h, l);
+});
+
+test("lowongan dari tiap sistem diseragamkan", () => {
+  const g = rapikan("greenhouse", { title: "T", location: { name: "Remote - APAC" }, first_published: "2026-12-01T01:00:00-05:00", absolute_url: "u", content: "&lt;p&gt;UTC &amp;amp; +7&lt;/p&gt;" })!;
+  assert.deepEqual([g.remote, g.posting, g.isi, g.tenggat], [true, "2026-12-01", "UTC & +7", ""]);
+  const x = { title: "T", location: "Berlin", secondaryLocations: [{ location: "APAC" }], jobUrl: "u", isRemote: true, workplaceType: "Hybrid", employmentType: "Contract" };
+  const a = rapikan("ashby", x)!;
+  assert.deepEqual([a.remote, a.lokasi, a.bentuk], [false, "Berlin; APAC", "kontrak"]);
+  assert.equal(rapikan("ashby", { ...x, isListed: false }), null);
+  const l = rapikan("lever", { text: "T", categories: { commitment: "Regular Full Time (Salary)", location: "X" }, workplaceType: "remote", createdAt: 1788199939703, hostedUrl: "u" })!;
+  assert.deepEqual([l.remote, l.bentuk, l.posting], [true, "full-time", "2026-08-31"]);
+  assert.equal(rapikan("lever", { text: "T", categories: {}, hostedUrl: "u", descriptionPlain: "Halo\n\n\n\nDunia", lists: [{ text: "Syarat", content: "<li>A</li><li>B</li>" }], additionalPlain: "Tutup" })!.isi, "Halo\n\nDunia\n\nSyarat\n\n• A\n• B\n\nTutup".replace("Syarat\n\n", "Syarat\n"));
+  assert.equal(rapikan("greenhouse", { title: "Designer (Contract)", absolute_url: "u" })!.bentuk, "kontrak");
+  assert.equal(rapikan("ashby", { title: "Designer (Contract)", jobUrl: "u", employmentType: "FullTime" })!.bentuk, "full-time");
+});
+
+test("isi lowongan tetap berparagraf dan berpoin", () => {
+  const h = "<div><h3>Tugas</h3>\n<ul>\n<li><p>Satu &amp; dua</p></li>\n<li>Tiga<ul><li>Anak</li></ul></li><li> </li></ul><p>Gaji &lt;5 juta<br>Tetap&nbsp;</p><p></p><p>Akhir</p></div>";
+  const harap = "Tugas\n\n• Satu & dua\n• Tiga\n• Anak\n\nGaji <5 juta\nTetap\n\nAkhir";
+  assert.equal(polos(h), harap);
+  assert.equal(polos(h.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")), harap);
+  assert.equal(polos(null), "");
+});
+
+test("bentuk kerja dari judul", () => {
+  for (const [judul, harap] of Object.entries({
+    "Senior Full Stack Engineer - Verve for Advertisers (VFA) (contract)": "kontrak", "Smart Contract Engineer": "", "Engineer, Contracts Platform": "", "Software Engineer, Contracts": "",
+    "Backend Engineer - 6 month contract": "kontrak", "UX Designer (Part-Time)": "part-time", "Designer [Freelance]": "kontrak", "Contract Management Engineer": "", "Engineer | Full Time": "full-time",
+    "Engineer (Contract to Hire)": "kontrak", "Internal Tools Engineer": "", "Engineer (Fixed-Term)": "kontrak",
+  })) assert.equal(bentukJudul(judul), harap, judul);
+});
+
+test("perusahaan dari alamat", () => {
+  for (const [u, h] of Object.entries({
+    "https://jobs.lever.co/acme/123": ["lever", "acme"], "https://boards.greenhouse.io/embed/job_board?for=acme": ["greenhouse", "acme"], "https://jobs.ashbyhq.com/Acme%20Inc/1": ["ashby", "Acme Inc"],
+    "https://jobs.lever.co/robots.txt": null, "https://boards.greenhouse.io/": null, "https://x.com/acme": null,
+  })) assert.deepEqual(papanDari(u), h, u);
+});
+
+test("kriteria: berkas asli diterima, salah ketik ditolak dengan pesan yang menunjuk isiannya", () => {
+  const asli = fs.readFileSync("../radar/loker.toml", "utf-8");
+  assert.ok(bacaKriteria(asli).pencarian.length >= 2);
+  for (const [lama, baru, pesan] of [["umur_maksimal_hari", "umur_maksimum", /umur_maksim/], ['"full-time"]', '"fulltime"]', /bentuk/], ["jumlah_papan = 1000", 'jumlah_papan = "x"', /jumlah_papan/], ['"ashby"]', '"linkedin"]', /sumber/], ["benih = 1", "benih = ", /tidak bisa dibaca/]] as const) {
+    assert.ok(asli.includes(lama));
+    assert.throws(() => bacaKriteria(asli.replace(lama, baru)), pesan);
+  }
+});
+
+test("tanggal pertama terlihat tidak berubah", () => {
+  const db = bukaDb(":memory:");
+  const b = { judul: "a", lokasi: "", remote: true, bentuk: "" as const, posting: "2026-12-01", tenggat: "", link: "u", isi: "" };
+  simpan(db, { papan: ["lever", "a"], status: "ok", lowongan: [b] }, "2026-12-01");
+  simpan(db, { papan: ["lever", "a"], status: "ok", lowongan: [{ ...b, posting: "2026-12-20" }] }, "2026-12-20");
+  assert.deepEqual({ ...db.prepare("SELECT posting,pertama,terakhir FROM lowongan").get() }, { posting: "2026-12-20", pertama: "2026-12-01", terakhir: "2026-12-20" });
+});
+
+// ---- pengambilan utuh dengan indeks dan perusahaan buatan ----
+
+const ATUR: Kriteria = { umum: { sumber: ["greenhouse", "ashby"], jumlah_papan: 40, benih: 1, abaikan_perusahaan: ["Buang"] }, pencarian: [{ ...P, judul: ["designer"], judul_dikecualikan: [], menerima: ["global"] }] };
+const HARI = "2026-12-30";
+function siapkan(t: { after: (f: () => void) => void }) {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), "loker-uji-"));
+  const db = bukaDb(":memory:");
+  t.after(() => (db.close(), fs.rmSync(data, { recursive: true })));
+  const s = { data, db, mati: new Set<string>(), diminta: [] as string[], diambil: [] as string[], laporan: [] as any[], jalan: async (_status = "ok"): Promise<string[]> => [] };
+  const teks = async (url: string) => {
+    if (s.mati.has("semua")) throw new Error("putus");
+    if (url.endsWith("collinfo.json")) return JSON.stringify([{ id: "BARU" }]);
+    const host = url.split("url=")[1]!.split("/*")[0]!;
+    if (url.includes("showNumPages")) return JSON.stringify({ pages: ["boards.greenhouse.io", "jobs.ashbyhq.com"].includes(host) ? 2 : 0 });
+    const halaman = `${host}_${url.split("=").at(-1)}`;
+    s.diminta.push(halaman);
+    if (s.mati.has(halaman)) throw new Error("putus");
+    return Array.from({ length: 50 }, (_, i) => JSON.stringify({ url: `https://${host}/p${halaman.at(-1)}x${i}/1` })).join("\n");
+  };
+  s.jalan = (status = "ok") =>
+    new Pengambil(db, data, ATUR, HARI, (k) => s.laporan.push(k), {
+      ambil: async (papan: Papan) => {
+        s.diambil.push(papan.join("/"));
+        return { papan, status, lowongan: status === "ok" ? [{ judul: "Designer", lokasi: "Remote, Global", remote: true, bentuk: "", posting: "2026-12-20", tenggat: "", link: `https://x.test/${papan.join("/")}`, isi: "isi" }] : [] };
+      },
+      indeks: (gagal) => lengkapi(data, gagal, teks, async () => {}),
+    }).jalan();
+  return s;
+}
+
+test("hasil masuk sebelum daftar lengkap, sampelnya tetap, dan tidak ada yang diambil dua kali", async (t) => {
+  const s = siapkan(t);
+  assert.deepEqual(await s.jalan(), []);
+  const pertama = s.laporan.findIndex((x) => x.tersimpan);
+  const lengkap = s.laporan.findIndex((x) => x.kemajuan?.startsWith("Mendata perusahaan: 4 dari 4"));
+  assert.ok(pertama >= 0 && pertama < lengkap, `${pertama} ${lengkap}`);
+  for (const p of dikenal(s.data, ATUR.umum).slice(0, 40)) assert.ok(s.diambil.includes(p.join("/")));
+  assert.equal(new Set(s.diambil).size, s.diambil.length);
+  assert.equal((s.db.prepare("SELECT count(*) n FROM hasil").get() as any).n, s.diambil.length);
+});
+
+test("pengambilan yang terputus dilanjutkan tanpa mengulang", async (t) => {
+  const s = siapkan(t);
+  s.mati.add("jobs.ashbyhq.com_1");
+  assert.equal((await s.jalan()).length, 1);
+  s.mati.clear();
+  s.diminta = [];
+  assert.deepEqual(await s.jalan(), []);
+  assert.deepEqual(s.diminta, ["jobs.ashbyhq.com_1"]);
+  assert.equal(new Set(s.diambil).size, s.diambil.length);
+});
+
+test("indeks mati: daftar lama dipakai", async (t) => {
+  const s = siapkan(t);
+  fs.mkdirSync(path.join(s.data, "cc_LAMA"));
+  fs.writeFileSync(path.join(s.data, "cc_LAMA", "a_0.txt"), "ashby\tSatu\nashby\tbuang");
+  s.mati.add("semua");
+  assert.equal((await s.jalan()).length, 1);
+  assert.deepEqual(s.diambil, ["ashby/Satu"]);
+  assert.equal(daftarPapan(s.data).length, 2);
+});
+
+test("internet mati: gagal, dan hasil lama tidak dikosongkan", async (t) => {
+  const s = siapkan(t);
+  await s.jalan();
+  const jumlah = () => (s.db.prepare("SELECT count(*) n FROM hasil").get() as any).n;
+  const lama = jumlah();
+  s.db.exec("DELETE FROM papan");
+  await assert.rejects(s.jalan("TypeError"));
+  assert.ok(lama > 0);
+  assert.equal(jumlah(), lama);
+});
+
+// ---- jadwal ----
+
+test("jadwal 06.00 WIB: yang terlewat dikejar, yang gagal diulang tiga kali lalu menunggu besok", () => {
+  const wib = (t: string) => Date.parse(`${t}+07:00`);
+  assert.equal(jadwalTerakhir(wib("2026-12-30T05:59:00")), wib("2026-12-29T06:00:00"));
+  assert.equal(jadwalTerakhir(wib("2026-12-30T06:00:00")), wib("2026-12-30T06:00:00"));
+
+  let kini = wib("2026-12-30T09:00:00");
+  let kirim: (p: any) => void = () => {};
+  const mulai: string[] = [];
+  const db = bukaDb(":memory:");
+  const buat = () => new Radar(db, (hari, terima) => ((kirim = terima), mulai.push(hari), () => {}), () => {}, () => kini);
+  let r = buat();
+  r.periksa();
+  assert.equal(r.status().berjalan, true);
+  assert.throws(() => r.mulai(), /sedang berjalan/);
+  kirim({ tersimpan: 2 });
+  kirim({ tersimpan: 3 });
+  assert.equal(r.status().tersimpan, 5);
+  kirim({ selesai: true, catatan: [] });
+  r.periksa();
+  assert.equal(mulai.length, 1, "sudah selesai hari ini");
+  assert.equal(r.status().berikutnya, new Date(wib("2026-12-31T06:00:00")).toISOString());
+
+  kini = wib("2026-12-31T06:01:00");
+  for (let i = 0; i < 3; i++) {
+    r.periksa();
+    assert.equal(mulai.length, 2 + i);
+    kirim({ gagal: "putus" });
+    assert.equal(r.status().gagal, "putus");
+    r.periksa();
+    assert.equal(mulai.length, 2 + i, "belum satu jam");
+    kini += 3_600_000;
+  }
+  r.periksa();
+  assert.equal(mulai.length, 4, "menyerah sampai besok");
+  kini = wib("2027-01-01T06:00:00");
+  r.periksa();
+  assert.equal(mulai.length, 5);
+
+  // aplikasi ditutup di tengah jalan lalu dibuka lagi: dilanjutkan dengan tanggal yang sama
+  kini = wib("2027-01-01T08:00:00");
+  r = buat();
+  r.periksa();
+  assert.deepEqual(mulai.slice(-2), [mulai.at(-1), mulai.at(-1)]);
+});

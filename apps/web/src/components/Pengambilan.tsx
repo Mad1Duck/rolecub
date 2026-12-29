@@ -1,0 +1,41 @@
+import { type StatusRadar } from "@loker/core";
+import { api, Button } from "@loker/ui";
+import { RefreshCw } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { attempt } from "@/useLoad";
+import { useLive } from "@/useLive";
+
+const jam = (waktu: string) => new Date(waktu).toLocaleString("id-ID", { weekday: "long", hour: "2-digit", minute: "2-digit" });
+
+function kalimat(s: StatusRadar) {
+  if (s.berjalan) return `${s.kemajuan} · hasil sementara`;
+  if (s.gagal) return `Pengambilan gagal: ${s.gagal}${s.cobaLagi ? ` Dicoba lagi ${jam(s.cobaLagi)}.` : ""}`;
+  const terakhir = s.selesai ? `Diperbarui ${jam(s.selesai)}` : "Belum pernah diambil";
+  return `${terakhir} · ${s.berikutnya ? `berikutnya ${jam(s.berikutnya)}` : "otomatis mati"}`;
+}
+
+/** Keadaan pengambilan, langsung dari server, dan tombolnya. `onHasil` dipanggil tiap ada hasil baru di database. */
+export function Pengambilan({ onHasil }: { onHasil: () => void }) {
+  const { data, setData, tersambung } = useLive<StatusRadar>("/radar");
+  const sebelumnya = useRef<string>(undefined);
+
+  useEffect(() => {
+    if (!data) return;
+    const tanda = `${data.selesai} ${data.tersimpan}`;
+    if (sebelumnya.current !== undefined && sebelumnya.current !== tanda) onHasil();
+    sebelumnya.current = tanda;
+  }, [data, onHasil]);
+
+  const berjalan = data?.berjalan ?? false;
+  const gagal = !tersambung || (!berjalan && !!data?.gagal);
+  return (
+    <>
+      <p role="status" className={`order-last w-full text-[13px] lg:order-none lg:w-auto lg:flex-1 lg:text-right ${gagal ? "text-danger" : "text-muted"}`}>
+        {!tersambung ? "Sambungan terputus, menyambung ulang" : data ? kalimat(data) : ""}
+      </p>
+      <Button variant="outline" className="max-lg:ml-auto max-lg:px-2.5" disabled={berjalan || !tersambung || !data} onClick={() => void attempt(async () => setData(await api<StatusRadar>("/radar")))}>
+        <RefreshCw className={berjalan ? "animate-spin motion-reduce:animate-none" : ""} /> {berjalan ? "Mengambil" : "Ambil"}
+      </Button>
+    </>
+  );
+}

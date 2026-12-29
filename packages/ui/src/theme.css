@@ -1,0 +1,63 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource-variable/plus-jakarta-sans';
+
+/* kelas yang dipakai komponen paket ini ikut dibuat oleh app yang mengimpornya */
+@source './';
+
+/* Biru = bisa ditekan atau sedang dipilih. Hijau dan kuning hanya untuk hasil saringan, merah untuk kesalahan. */
+@theme {
+  --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --color-ink: #2a3547;
+  --color-muted: #616d7e;
+  --color-line: #e6eaef;
+  --color-surface: #f8fafb;
+  --color-accent: #3b6ea8;
+  --color-accent-soft: #edf4fb;
+  --color-ok: #2b6b52;
+  --color-ok-soft: #e4f4ec;
+  --color-warn: #80591a;
+  --color-warn-soft: #fbf1dc;
+  --color-danger: #b42318;
+}
+
+@layer base {
+  * {
+    @apply border-line;
+  }
+  body {
+    @apply m-0 bg-white font-sans text-sm text-ink antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.015em;
+  }
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+}
+
+/* panel detail di layar kecil */
+@layer components {
+  .panel-bawah {
+    animation: naik 0.2s ease-out;
+  }
+  .panel-bawah::backdrop {
+    background: rgb(42 53 71 / 0.35);
+  }
+}
+
+@keyframes naik {
+  from {
+    translate: 0 24px;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-bawah {
+    animation: none;
+  }
+}
