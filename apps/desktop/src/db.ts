@@ -32,6 +32,15 @@ export function bukaDb(berkas: string): Db {
     });
   // lamaran yang belum sampai ke server; `n` berganti tiap perubahan
   if (versi < 2) db.exec("CREATE TABLE kirim(id TEXT PRIMARY KEY, n TEXT NOT NULL); PRAGMA user_version=2");
+  if (versi < 3)
+    transaksi(db, () =>
+      db.exec(`
+        CREATE TABLE email(lowongan TEXT NOT NULL REFERENCES lowongan(id) ON DELETE CASCADE, id TEXT NOT NULL, utas TEXT NOT NULL, waktu TEXT NOT NULL, masuk INT NOT NULL, dari TEXT NOT NULL, balas TEXT NOT NULL,
+          perihal TEXT NOT NULL, isi TEXT NOT NULL, jenis TEXT NOT NULL, diurus INT NOT NULL DEFAULT 0, PRIMARY KEY(lowongan, id));
+        CREATE TABLE kata_email(lowongan TEXT PRIMARY KEY REFERENCES lowongan(id) ON DELETE CASCADE, kata TEXT NOT NULL);
+        CREATE TABLE susulan(lowongan TEXT PRIMARY KEY REFERENCES lowongan(id) ON DELETE CASCADE, perihal TEXT NOT NULL, isi TEXT NOT NULL, versi TEXT NOT NULL);
+        PRAGMA user_version=3`),
+    );
   return db;
 }
 

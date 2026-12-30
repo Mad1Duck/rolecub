@@ -11,6 +11,7 @@ import { pasangkan } from "../src/ai/claude";
 import { alamatFormulir, uraikan } from "../src/ai/formulir";
 import { buatApp } from "../src/app";
 import { bukaDb, type Db, kode } from "../src/db";
+import { Gmail } from "../src/gmail/gmail";
 import { susunIsian } from "../src/isian";
 import { Radar } from "../src/radar/radar";
 
@@ -32,7 +33,7 @@ const claude = createServer((req, res) => {
     const badan = JSON.parse(isi);
     tiruan.badan.push(badan);
     const teks = badan.messages[0].content.at(-1).text as string;
-    const jawab = badan.messages[0].content[0].type === "document" ? { teks: "ISI CV DIBACA", kontak: KONTAK } : teks.includes("Nilai seberapa") ? { skor: 81, ringkas: "Cocok.", kuat: ["a"], kurang: [] } : { surat: "Halo", jawaban: [] };
+    const jawab = badan.messages[0].content[0].type === "document" ? { teks: "ISI CV DIBACA", kontak: KONTAK } : teks.includes("Tulis email follow up") ? { perihal: "Follow up", isi: "Halo, Uji" } : teks.includes("Nilai seberapa") ? { skor: 81, ringkas: "Cocok.", kuat: ["a"], kurang: [] } : { surat: "Halo", jawaban: [] };
     setTimeout(() => kirim(200, { id: "m", type: "message", role: "assistant", model: "x", content: [{ type: "text", text: JSON.stringify(jawab) }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }), 30);
   });
 });
@@ -53,9 +54,11 @@ function siapkan() {
   }
   const siaran: any[] = [];
   const balik = (b: Buffer) => Buffer.from(b).reverse();
-  const ai = new Ai(db, { kunci: async (t) => balik(Buffer.from(t)), buka: async (b) => balik(b).toString() }, (s) => siaran.push(s));
+  const brankas = { kunci: async (t: string) => balik(Buffer.from(t)), buka: async (b: Buffer) => balik(b).toString() };
+  const ai = new Ai(db, brankas, (s) => siaran.push(s));
+  const gmail = new Gmail({ db, brankas, bukaBrowser: async () => {}, siarkan: () => {} });
   const radar = new Radar(db, () => () => {}, () => {});
-  const app = buatApp({ db, sumber: radar, ai, lamar: { status: () => null, buka: async () => {}, isiUlang: async () => {}, tutup: () => {} }, akun: {} as never });
+  const app = buatApp({ db, sumber: radar, ai, lamar: { status: () => null, buka: async () => {}, isiUlang: async () => {}, tutup: () => {} }, gmail, akun: {} as never });
   const minta = async (method: string, alamat: string, isi?: unknown) => {
     const res = await app.request(`/api/v1${alamat}`, { method, body: isi === undefined ? undefined : JSON.stringify(isi), headers: { "content-type": "application/json" } });
     const teks = await res.text();
@@ -65,7 +68,7 @@ function siapkan() {
     for (let i = 0; i < 200 && !syarat(); i++) await new Promise((r) => setTimeout(r, 20));
     assert.ok(syarat(), "terlalu lama");
   };
-  const tenang = () => tunggu(() => { const s = ai.status(); return !s.membaca && !s.menilai.length && !s.menyusun.length; });
+  const tenang = () => tunggu(() => { const s = ai.status(); return !s.membaca && !s.menilai.length && !s.menyusun.length && !s.menyusul.length; });
   return { db, ai, minta, siaran, tenang };
 }
 const baca = () => tiruan.badan.filter((b) => b.messages[0].content[0].type === "document").length;
@@ -219,4 +222,23 @@ test("akun berganti: yang sedang dinilai tetap tersimpan, yang menunggu dibatalk
   s.db.close();
   await new Promise((r) => setTimeout(r, 100));
   assert.equal(s.siaran.length, 0);
+});
+
+test("follow up: memakai email yang tersimpan, bisa disunting, dan hilang saat berhenti dilacak", async () => {
+  const s = siapkan();
+  await s.minta("PUT", "/ai/kunci", { kunci: KUNCI });
+  await s.minta("PUT", "/ai/cv", { nama: "cv.pdf", berkas: PDF });
+  await s.minta("PUT", `/lamaran/${ID[0]}`, { tahap: "dilamar" });
+  s.db.prepare("INSERT INTO email VALUES(?,'e1','u1','2026-12-21T01:00:00.000Z',1,'Rina <rina@a.test>','rina@a.test','Lamaranmu','Kami baca minggu depan','lain',0)").run(ID[0]!);
+  await s.minta("POST", `/ai/susulan/${ID[0]}`);
+  await s.tenang();
+  const kiriman = tiruan.badan.at(-1).messages[0].content[1].text;
+  assert.match(kiriman, /Kami baca minggu depan/);
+  const { susulan, balas } = (await s.minta("GET", `/gmail/email/${ID[0]}`)).data;
+  assert.equal(susulan.isi, "Halo, Uji");
+  assert.equal(balas.kepada, "rina@a.test");
+  assert.equal((await s.minta("PUT", `/ai/susulan/${ID[0]}`, { perihal: "P", isi: "Suntingan" })).status, 204);
+  assert.deepEqual((await s.minta("GET", `/gmail/email/${ID[0]}`)).data.susulan, { perihal: "P", isi: "Suntingan", versi: susulan.versi });
+  await s.minta("DELETE", `/lamaran/${ID[0]}`);
+  assert.deepEqual((await s.minta("GET", `/gmail/email/${ID[0]}`)).data, { kata: "a", email: [], susulan: null, balas: null });
 });

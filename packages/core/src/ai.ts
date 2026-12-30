@@ -52,7 +52,9 @@ export type StatusAi = {
   /** Lowongan yang sedang atau menunggu dinilai, dan yang drafnya sedang dibuat. */
   menilai: string[];
   menyusun: string[];
-  gagal: { jenis: "nilai" | "draf" | "cv"; id: string; pesan: string }[];
+  /** Lowongan yang follow up-nya sedang ditulis. */
+  menyusul: string[];
+  gagal: { jenis: "nilai" | "draf" | "susulan" | "cv"; id: string; pesan: string }[];
 };
 
 /** Formulir perusahaan yang sedang terbuka di aplikasi desktop. */

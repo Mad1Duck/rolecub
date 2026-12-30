@@ -1,15 +1,15 @@
 /** CV, penilaian, dan bahan lamaran. Paling banyak dua panggilan Claude bersamaan; tidak ada yang diulang sendiri karena berbayar. */
 import type Anthropic from "@anthropic-ai/sdk";
-import { createHash } from "node:crypto";
-import type { Draf, Jawaban, StatusAi } from "@rolecub/core";
+import { createHash, randomUUID } from "node:crypto";
+import { type Draf, hariIni, type Jawaban, type StatusAi, type Susulan } from "@rolecub/core";
 import { type Db, setelan } from "../db";
 import { Galat } from "../galat";
-import { bacaCv, buatKlien, cobaKunci, type Kontak, nilai, pesanGalat, susun } from "./claude";
+import { bacaCv, buatKlien, cobaKunci, type Kontak, nilai, type Percakapan, pesanGalat, susul, susun } from "./claude";
 import { bacaFormulir } from "./formulir";
 
 /** Mengunci key dengan akun Windows (safeStorage). Yang tersimpan di database hanya bentuk terkuncinya. */
 export type Brankas = { kunci: (teks: string) => Promise<Buffer>; buka: (isi: Buffer) => Promise<string> };
-type Tugas = { jenis: "nilai" | "draf"; id: string };
+type Tugas = { jenis: "nilai" | "draf" | "susulan"; id: string };
 type BarisCv = { nama: string; berkas: Uint8Array; versi: string; diunggah: string; teks: string | null; kontak: string | null; fakta: string };
 type BarisLowongan = { id: string; sistem: string; papan: string; judul: string; lokasi: string; bentuk: string; isi: string; link: string };
 
@@ -43,6 +43,7 @@ export class Ai {
       cv: cv ? { nama: cv.nama, fakta: cv.fakta, diunggah: cv.diunggah, teks: cv.teks } : null,
       menilai: id("nilai"),
       menyusun: id("draf"),
+      menyusul: id("susulan"),
       gagal: this.gagal,
     };
   }
@@ -178,10 +179,14 @@ export class Ai {
     return this.kabari();
   }
 
-  susun(id: string) {
+  susun = (id: string) => this.tulis("draf", id);
+  /** Draf follow up dari CV, lowongan, dan email terakhir dengan perusahaannya. */
+  susul = (id: string) => this.tulis("susulan", id);
+
+  private tulis(jenis: "draf" | "susulan", id: string) {
     this.siap();
     if (!this.db.prepare("SELECT 1 FROM lowongan WHERE id=?").get(id)) throw new Galat(404, "Lowongan tidak ditemukan");
-    this.tambah({ jenis: "draf", id });
+    this.tambah({ jenis, id });
     return this.kabari();
   }
 
@@ -189,7 +194,7 @@ export class Ai {
   private tambah(tugas: Tugas) {
     this.gagal = this.gagal.filter((g) => !(g.jenis === tugas.jenis && g.id === tugas.id));
     if ([...this.antre, ...this.jalan].some(sama(tugas))) return;
-    if (tugas.jenis === "draf") this.antre.unshift(tugas);
+    if (tugas.jenis !== "nilai") this.antre.unshift(tugas);
     else this.antre.push(tugas);
     this.lanjut();
   }
@@ -216,9 +221,15 @@ export class Ai {
     const cv = this.cv();
     const l = this.db.prepare("SELECT * FROM lowongan WHERE id=?").get(id) as BarisLowongan | undefined;
     if (!cv || !l) return;
-    const [klien, formulir] = await Promise.all([this.sambung(), bacaFormulir(l)]);
     const isi = { judul: l.judul, perusahaan: l.papan, lokasi: l.lokasi, bentuk: l.bentuk || null, isi: l.isi };
     const milik = { teks, fakta: cv.fakta };
+    if (jenis === "susulan") {
+      const h = await susul(await this.sambung(), milik, isi, this.percakapan(id));
+      // bisa saja berhenti dilacak selagi ditulis
+      this.db.prepare("INSERT OR REPLACE INTO susulan SELECT ?1,?2,?3,?4 WHERE EXISTS(SELECT 1 FROM lamaran WHERE id=?1)").run(id, h.perihal, h.isi, randomUUID());
+      return;
+    }
+    const [klien, formulir] = await Promise.all([this.sambung(), bacaFormulir(l)]);
     if (jenis === "nilai") {
       const h = await nilai(klien, milik, isi, formulir);
       this.db.prepare("INSERT OR REPLACE INTO kecocokan VALUES(?,?,?,?,?,?)").run(id, cv.versi, h.skor, h.ringkas, JSON.stringify(h.kuat), JSON.stringify(h.kurang));
@@ -226,6 +237,17 @@ export class Ai {
       const h = await susun(klien, milik, isi, formulir);
       this.db.prepare("INSERT OR REPLACE INTO draf VALUES(?,?,?,?,?)").run(id, cv.versi, h.surat, JSON.stringify(h.jawaban), formulir ? 1 : 0);
     }
+  }
+
+  private percakapan(id: string): Percakapan {
+    const m = this.db.prepare("SELECT tahap, dilamar_pada FROM lamaran WHERE id=?").get(id) as { tahap: string; dilamar_pada: string | null } | undefined;
+    if (!m) throw new Error("Lowongan ini tidak lagi dilacak");
+    const email = this.db.prepare("SELECT waktu, dari, perihal, substr(isi, 1, 2000) isi FROM email WHERE lowongan=? ORDER BY waktu DESC LIMIT 5").all(id) as Percakapan["email"];
+    return { tahap: m.tahap, dilamar: m.dilamar_pada, hariIni: hariIni(), email: email.reverse() };
+  }
+
+  ubahSusulan(id: string, { perihal, isi }: Susulan) {
+    if (!this.db.prepare("UPDATE susulan SET perihal=?, isi=? WHERE lowongan=?").run(perihal, isi, id).changes) throw new Galat(404, "Belum ada follow up");
   }
 
   // ---- draf ----

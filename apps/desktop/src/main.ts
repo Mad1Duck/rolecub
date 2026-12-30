@@ -8,6 +8,7 @@ import { Akun } from "./akun";
 import { buatApp } from "./app";
 import { bukaDb, type Db, setelan } from "./db";
 import { FormulirJendela } from "./formulir-jendela";
+import { Gmail } from "./gmail/gmail";
 import { pindahkanToml } from "./radar/kriteria";
 import type { PesanRadar } from "./radar/proses";
 import { type Jalankan, Radar } from "./radar/radar";
@@ -85,18 +86,20 @@ function bukaProfil(akun: Akun, siapa: Pengguna | null) {
   const siarkan = (saluran: string) => (data: unknown) => void (aktif && jendela?.webContents.send("siaran", saluran, data));
   const sumber = siapa ? new Sinkron(db, akun.minta, siarkan("/radar")) : new Radar(db, ambil(folder), siarkan("/radar"));
   const ai = new Ai(db, brankas, siarkan("/ai"));
+  const gmail = new Gmail({ db, brankas, bukaBrowser: (alamat) => shell.openExternal(alamat), siarkan: siarkan("/gmail") });
   const formulir = new FormulirJendela(db, ai, path.join(pusat, "cv-sementara"), () => jendela, siarkan("/lamar"));
   return {
     siapa,
     db,
     sumber,
+    gmail,
     formulir,
-    server: buatApp({ db, sumber, ai, lamar: formulir, akun }),
+    server: buatApp({ db, sumber, ai, lamar: formulir, gmail, akun }),
     tutup() {
       formulir.tutup();
       sumber.tutup();
       aktif = false;
-      void ai.tutup().then(() => tutupDb(db));
+      void Promise.allSettled([ai.tutup(), gmail.tutup()]).then(() => tutupDb(db));
     },
   };
 }
@@ -195,9 +198,13 @@ function mulai() {
   });
 
   if (!process.argv.includes("--tersembunyi")) bukaJendela();
-  profil.sumber.periksa();
-  setInterval(() => profil.sumber.periksa(), PERIKSA_JADWAL);
-  powerMonitor.on("resume", () => profil.sumber.periksa());
+  const periksa = () => {
+    profil.sumber.periksa();
+    profil.gmail.periksa();
+  };
+  periksa();
+  setInterval(periksa, PERIKSA_JADWAL);
+  powerMonitor.on("resume", periksa);
 }
 
 // dua aplikasi yang menulis data yang sama bisa saling menimpa

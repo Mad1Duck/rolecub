@@ -23,6 +23,7 @@ Namanya dari *role* (peran) dan *cub* (anak singa): setiap singa pernah jadi ana
 | Lowongan | diambil laptop sendiri | diambil server sekali sehari untuk semua orang |
 | Kriteria, tahap, catatan lamaran | laptop | server, dan salinannya di laptop |
 | CV, API key Claude, penilaian, draf | laptop | tetap hanya di laptop |
+| Email lamaran dan izin Gmail | laptop | tetap hanya di laptop |
 
 Browser hanya untuk yang punya akun, tanpa fitur AI dan pengisian formulir.
 
@@ -82,6 +83,19 @@ Tanpa `GOOGLE_CLIENT_ID`, development memakai **login uji**: isi nama apa saja. 
 Google Cloud Console > OAuth client ID jenis Web, dengan redirect URI `<alamat>/api/v1/akun/google/callback`. Yang diminta hanya nama (`openid profile`), dan yang disimpan hanya nama serta id akun Google.
 
 Aplikasi desktop masuk lewat browser: ia menunggu di port sementara di 127.0.0.1, menerima kode sekali pakai, lalu menukarnya dengan token memakai rahasia yang tidak pernah lewat browser.
+
+## Gmail (desktop)
+
+Tombol **Email** menyambungkan Gmail dengan izin baca saja (`gmail.readonly`). Kodenya di `apps/desktop/src/gmail`.
+
+1. Google Cloud Console: aktifkan **Gmail API**, isi Audience (External, tambahkan emailmu di Test users), lalu buat OAuth client jenis **Desktop app** dan unduh JSON-nya. Client ini berbeda dari client jenis Web untuk login.
+2. Pilih berkas JSON itu di panel Email, lalu Sambungkan Gmail. Isinya disimpan terkunci dengan `safeStorage`, tidak masuk repo.
+
+- Diperiksa tiap 30 menit selama aplikasi menyala, hanya untuk lamaran yang tahapnya Dilamar ke atas. Yang dicari nama perusahaan di pengirim, penerima, dan perihal; katanya bisa diubah per lowongan.
+- Jenis emailnya dikenali di laptop dengan pola kalimat (`baca.ts`), tanpa AI. Tahap hanya berubah kalau pengguna menekan tombolnya.
+- Setelah 7 hari tanpa kabar, lowongannya ditandai Perlu follow up. Konfirmasi otomatis tidak dihitung sebagai kabar.
+- Draf follow up ditulis Claude dari CV, lowongan, dan paling banyak lima email terakhir. Aplikasi tidak bisa mengirim email.
+- Selama project Google berstatus Testing, izinnya habis tiap 7 hari dan hanya untuk Test users. Untuk umum perlu verifikasi Google untuk restricted scope.
 
 ## Pengambilan lowongan di server
 

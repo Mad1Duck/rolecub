@@ -1,4 +1,4 @@
-import { type Lowongan, NAMA_STATUS, NAMA_TAHAP, umurHari } from "@rolecub/core";
+import { hariTanpaKabar, type Lowongan, NAMA_STATUS, NAMA_TAHAP, umurHari, usulanTahap } from "@rolecub/core";
 import { Button, cn } from "@rolecub/ui";
 
 const lencana = "inline-block rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap";
@@ -9,6 +9,12 @@ export function Status({ baris }: { baris: Lowongan }) {
 }
 
 export const Tahap = ({ baris }: { baris: Lowongan }) => baris.lamaran && <span className={cn(lencana, "bg-accent text-white")}>{NAMA_TAHAP[baris.lamaran.tahap]}</span>;
+
+/** Yang perlu ditindaklanjuti menurut Gmail. */
+export const Tindakan = ({ baris }: { baris: Lowongan }) => {
+  const teks = usulanTahap(baris) ? "Ada kabar" : hariTanpaKabar(baris) !== null ? "Perlu follow up" : null;
+  return teks && <span className={cn(lencana, "bg-accent-soft text-accent ring-1 ring-accent/30")}>{teks}</span>;
+};
 
 export const Gagal = ({ pesan, onRetry }: { pesan: string; onRetry: () => void }) => (
   <div className="flex flex-col items-start gap-3 p-6">
@@ -22,5 +28,8 @@ export const Gagal = ({ pesan, onRetry }: { pesan: string; onRetry: () => void }
 export const Galat = ({ pesan }: { pesan: string }) => pesan && <p role="alert" className="text-danger">{pesan}</p>;
 
 export const tanggal = (hari: string) => new Date(`${hari}T00:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+
+/** Waktu ISO, misalnya "30 Des 14.05". */
+export const waktu = (iso: string) => new Date(iso).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export const umur = (posting: string) => (umurHari(posting) === 0 ? "hari ini" : `${umurHari(posting)} hari lalu`);

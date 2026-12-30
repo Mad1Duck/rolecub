@@ -1,4 +1,5 @@
 import type { Kecocokan } from "./ai";
+import type { Kabar } from "./gmail";
 import type { Lamaran } from "./lamaran";
 
 /** Hasil saringan radar.py. "cocok" = wilayahnya disebut, "cek" = hanya tertulis Remote. */
@@ -24,6 +25,8 @@ export type Lowongan = {
   hasil: { pencarian: string; status: Status }[];
   lamaran: Lamaran | null;
   kecocokan: Kecocokan | null;
+  /** Hanya di aplikasi desktop yang tersambung ke Gmail. */
+  kabar?: Kabar | null;
 };
 export type DetailLowongan = Lowongan & { isi: string; pertama: string; terakhir: string };
 

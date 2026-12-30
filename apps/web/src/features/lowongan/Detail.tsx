@@ -1,4 +1,4 @@
-import { type DetailLowongan, type Lowongan, NAMA_TAHAP, type StatusAi, TAHAP, type Tahap } from "@rolecub/core";
+import { type DetailLowongan, type Lowongan, NAMA_TAHAP, type StatusAi, type StatusGmail, TAHAP, type Tahap } from "@rolecub/core";
 import { api, Button, cn, isian } from "@rolecub/ui";
 import { ExternalLink, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -7,6 +7,7 @@ import { desktop } from "@/desktop";
 import { attempt, useLoad } from "@/useLoad";
 import { BahanLamaran } from "../ai/BahanLamaran";
 import { RincianNilai } from "../ai/Penilaian";
+import { EmailLamaran } from "../gmail/EmailLamaran";
 import { Isi } from "./Isi";
 import type { Simpan } from "./useLowongan";
 
@@ -80,9 +81,9 @@ function useDraf(id: string, ai: StatusAi | undefined, onAi: (ai: StatusAi) => v
   return { menyusun, susun, gagal: ai?.gagal.find((g) => g.jenis === "draf" && g.id === id)?.pesan };
 }
 
-type Masukan = { baris: Lowongan; simpan: Simpan; ai?: StatusAi; onAi: (ai: StatusAi) => void; onCv: () => void; onTutup?: () => void };
+type Masukan = { baris: Lowongan; simpan: Simpan; ai?: StatusAi; onAi: (ai: StatusAi) => void; onCv: () => void; gmail?: StatusGmail; onGmail: (gmail: StatusGmail) => void; onEmail: () => void; onTutup?: () => void };
 
-export function Detail({ baris, simpan, ai, onAi, onCv, onTutup }: Masukan) {
+export function Detail({ baris, simpan, ai, onAi, onCv, gmail, onGmail, onEmail, onTutup }: Masukan) {
   const draf = useDraf(baris.id, ai, onAi, onCv);
   const { data, error, reload } = useLoad<DetailLowongan>(`/lowongan/${baris.id}`);
   const { lamaran } = baris;
@@ -160,6 +161,8 @@ export function Detail({ baris, simpan, ai, onAi, onCv, onTutup }: Masukan) {
       {baris.kecocokan && <RincianNilai nilai={baris.kecocokan} />}
       {/* dilepas selagi disusun ulang: suntingan terakhir tersimpan dulu, lalu yang baru dimuat */}
       {desktop && !draf.menyusun && <BahanLamaran id={baris.id} />}
+
+      {gmail && lamaran && lamaran.tahap !== "disimpan" && <EmailLamaran baris={baris} simpan={simpan} gmail={gmail} onGmail={onGmail} onBuka={onEmail} ai={ai} onAi={onAi} onCv={onCv} />}
 
       <Catatan baris={baris} simpan={simpan} />
 

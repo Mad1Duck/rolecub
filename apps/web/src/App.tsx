@@ -1,6 +1,6 @@
-import { type Kriteria, type Lowongan, type StatusAi, type StatusLamar, TARGET_LAMARAN } from "@rolecub/core";
+import { type Kriteria, type Lowongan, type StatusAi, type StatusGmail, type StatusLamar, TARGET_LAMARAN } from "@rolecub/core";
 import { Button, cn, Input } from "@rolecub/ui";
-import { SlidersHorizontal } from "lucide-react";
+import { Mail, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Gagal } from "./components";
 import { Pengambilan } from "./components/Pengambilan";
@@ -9,6 +9,7 @@ import { BilahFormulir } from "./features/ai/BilahFormulir";
 import { PanelCv } from "./features/ai/PanelCv";
 import { BarisNilai } from "./features/ai/Penilaian";
 import { TombolAkun } from "./features/akun/TombolAkun";
+import { PanelGmail } from "./features/gmail/PanelGmail";
 import { PanelKriteria } from "./features/kriteria/PanelKriteria";
 import { Daftar } from "./features/lowongan/Daftar";
 import { Detail } from "./features/lowongan/Detail";
@@ -80,6 +81,9 @@ export default function App({ nama }: { nama?: string }) {
   const [urut, setUrut] = useState<"cv" | "baru">("cv");
   const [bukaCv, setBukaCv] = useState(false);
   const { data: ai, setData: setAi } = useLive<StatusAi>(desktop ? "/ai" : null);
+  const [bukaEmail, setBukaEmail] = useState(false);
+  const { data: gmail, setData: setGmail } = useLive<StatusGmail>(desktop ? "/gmail" : null);
+  const surat = { gmail, onGmail: setGmail, onEmail: () => setBukaEmail(true) };
   const lebar = useLebar();
   const { id, buka, tutup } = usePilihan(lebar);
 
@@ -103,8 +107,8 @@ export default function App({ nama }: { nama?: string }) {
     if (idTampil) window.scrollTo(0, 0);
   }, [idTampil]);
   const segarkan = useCallback(() => setVersi((n) => n + 1), []);
-  // satu penilaian selesai, atau CV berganti: skornya diambil lagi
-  const tandaNilai = ai && `${ai.menilai.length} ${ai.cv?.diunggah}`;
+  // satu penilaian selesai, CV berganti, atau ada email baru: daftarnya diambil lagi
+  const tandaNilai = ai && gmail && `${ai.menilai.length} ${ai.cv?.diunggah} ${gmail.versi}`;
   const tandaLama = useRef<string>(undefined);
   useEffect(() => {
     if (tandaNilai && tandaLama.current && tandaLama.current !== tandaNilai) segarkan();
@@ -130,6 +134,11 @@ export default function App({ nama }: { nama?: string }) {
         {desktop && (
           <Button variant="outline" className="max-lg:px-2.5" disabled={!ai} onClick={() => setBukaCv(true)}>
             CV
+          </Button>
+        )}
+        {desktop && (
+          <Button variant="outline" className="max-lg:px-2.5" disabled={!gmail} onClick={() => setBukaEmail(true)}>
+            <Mail className={gmail?.pesan ? "text-danger" : ""} /> <span className="max-sm:sr-only">Email</span>
           </Button>
         )}
         <TombolAkun nama={nama} />
@@ -192,17 +201,18 @@ export default function App({ nama }: { nama?: string }) {
             // yang sedang dibaca atau diisi tidak berganti sendiri saat ada lowongan baru
             onFocusCapture={() => dibuka || buka(terpilih.id)}
             onPointerDown={() => dibuka || buka(terpilih.id)}>
-            <Detail baris={terpilih} simpan={simpan} ai={ai} onAi={setAi} onCv={() => setBukaCv(true)} />
+            <Detail baris={terpilih} simpan={simpan} ai={ai} onAi={setAi} onCv={() => setBukaCv(true)} {...surat} />
           </section>
         )}
       </main>
       {dibuka && !lebar && (
         <PanelBawah key={dibuka.id} onTutup={tutup}>
-          <Detail baris={dibuka} simpan={simpan} ai={ai} onAi={setAi} onCv={() => setBukaCv(true)} onTutup={tutup} />
+          <Detail baris={dibuka} simpan={simpan} ai={ai} onAi={setAi} onCv={() => setBukaCv(true)} {...surat} onTutup={tutup} />
         </PanelBawah>
       )}
       {desktop && <Formulir baris={baris} simpan={simpan} />}
       {bukaKriteria && atur && <PanelKriteria kriteria={atur.kriteria} onTersimpan={segarkan} onTutup={() => setBukaKriteria(false)} />}
+      {bukaEmail && gmail && <PanelGmail gmail={gmail} onUbah={setGmail} onTutup={() => setBukaEmail(false)} />}
       {bukaCv && ai && <PanelCv ai={ai} onUbah={setAi} onTutup={() => setBukaCv(false)} />}
     </div>
   );

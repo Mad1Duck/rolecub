@@ -7,6 +7,7 @@ import type { Ai } from "./ai/ai";
 import type { Akun } from "./akun";
 import type { Db } from "./db";
 import { Galat } from "./galat";
+import { type Gmail, klienSchema } from "./gmail/gmail";
 import { daftar, detail, hapusLamaran, simpanLamaran } from "./lowongan";
 import { bacaKriteria } from "./radar/kriteria";
 import type { Sumber } from "./radar/radar";
@@ -25,6 +26,8 @@ const isiCvSchema = z.object({ fakta: z.string().trim().max(FAKTA_MAKS), teks: z
 const kunciSchema = z.object({ kunci: z.string().trim().regex(/^sk-ant-[\w-]{20,}$/, "API key Claude diawali sk-ant-") });
 const nilaiSchema = z.object({ lowongan: z.array(z.string()).min(1).max(500) });
 const drafSchema = z.object({ surat: z.string().max(20_000), isi: z.array(z.string().max(10_000)).max(200) });
+const susulanSchema = z.object({ perihal: z.string().trim().max(300), isi: z.string().max(10_000) });
+const kataSchema = z.object({ kata: z.string().trim().min(2, "Nama perusahaannya terlalu pendek").max(80) });
 
 async function badan<S extends z.ZodType>(c: Context, skema: S): Promise<z.infer<S>> {
   const hasil = skema.safeParse(await c.req.json().catch(() => null));
@@ -32,7 +35,7 @@ async function badan<S extends z.ZodType>(c: Context, skema: S): Promise<z.infer
   return hasil.data;
 }
 
-export function buatApp({ db, sumber, ai, lamar, akun }: { db: Db; sumber: Sumber; ai: Ai; lamar: Lamar; akun: Pick<Akun, "status" | "masuk" | "berhenti" | "keluar" | "hapus"> }) {
+export function buatApp({ db, sumber, ai, lamar, gmail, akun }: { db: Db; sumber: Sumber; ai: Ai; lamar: Lamar; gmail: Gmail; akun: Pick<Akun, "status" | "masuk" | "berhenti" | "keluar" | "hapus"> }) {
   const app = new Hono().basePath("/api/v1");
   const id = (c: Context) => c.req.param("id")!;
 
@@ -77,6 +80,19 @@ export function buatApp({ db, sumber, ai, lamar, akun }: { db: Db; sumber: Sumbe
   app.get("/ai/draf/:id", (c) => c.json({ draf: ai.draf(id(c)) }));
   app.post("/ai/draf/:id", (c) => c.json(ai.susun(id(c)), 202));
   app.put("/ai/draf/:id", async (c) => (ai.ubahDraf(id(c), await badan(c, drafSchema)), c.body(null, 204)));
+
+  app.post("/ai/susulan/:id", (c) => c.json(ai.susul(id(c)), 202));
+  app.put("/ai/susulan/:id", async (c) => (ai.ubahSusulan(id(c), await badan(c, susulanSchema)), c.body(null, 204)));
+
+  app.get("/gmail", (c) => c.json(gmail.status()));
+  app.put("/gmail/klien", async (c) => c.json(await gmail.pasangKlien(await badan(c, klienSchema))));
+  app.post("/gmail/izin", async (c) => c.json(await gmail.sambung()));
+  app.delete("/gmail/izin", (c) => c.json(gmail.berhenti()));
+  app.delete("/gmail", async (c) => c.json(await gmail.putuskan()));
+  app.post("/gmail/periksa", (c) => c.json(gmail.mulai(), 202));
+  app.get("/gmail/email/:id", (c) => c.json(gmail.email(id(c))));
+  app.put("/gmail/email/:id", async (c) => c.json(gmail.ubahKata(id(c), (await badan(c, kataSchema)).kata)));
+  app.post("/gmail/email/:id/tanggapi", (c) => c.json(gmail.tanggapi(id(c))));
 
   app.get("/lamar", (c) => c.json(lamar.status()));
   app.post("/lamar/ulang", async (c) => (await lamar.isiUlang(), c.body(null, 204)));

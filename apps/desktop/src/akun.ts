@@ -1,11 +1,10 @@
 /** Masuk ke server lewat browser. Tokennya tersimpan terkunci di akun.json, terpisah dari data lowongan. */
 import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import type { Pengguna, StatusAkun } from "@rolecub/core";
 import type { Brankas } from "./ai/ai";
 import { Galat } from "./galat";
+import { bukaPintu, type Pintu } from "./pintu";
 
 const BATAS_MASUK = 5 * 60_000;
 const BATAS_MINTA = 30_000;
@@ -32,14 +31,11 @@ type Alat = {
   buang: (akun: Pengguna) => void;
 };
 
-const halaman = (judul: string, isi: string) => `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${judul}</title>
-<body style="font:16px system-ui;color:#2a3547;max-width:24rem;margin:20vh auto;padding:0 1rem"><h1 style="font-size:1.25rem">${judul}</h1><p>${isi}</p>`;
-
 export class Akun {
   private simpanan: Berkas | null = null;
   private token?: string;
   private pesan = "";
-  private menunggu?: { server: Server; alamat: string; batas: NodeJS.Timeout };
+  private menunggu?: Pintu & { alamat: string };
 
   constructor(private alat: Alat) {
     try {
@@ -66,27 +62,18 @@ export class Akun {
     this.pesan = "";
     if (!this.menunggu) {
       const rahasia = randomBytes(32).toString("base64url");
-      const server = createServer((req, res) => {
-        const tujuan = new URL(req.url ?? "/", "http://127.0.0.1");
-        const kode = tujuan.searchParams.get("kode");
-        if (req.method !== "GET" || tujuan.pathname !== "/" || (!kode && !tujuan.searchParams.has("gagal"))) return void res.writeHead(404).end();
-        const jawab = (judul: string, isi: string) => res.writeHead(200, { "content-type": "text/html; charset=utf-8", connection: "close" }).end(halaman(judul, isi));
-        if (!kode) {
-          jawab("Belum berhasil masuk", "Kembali ke Rolecub, lalu coba lagi.");
-          return this.berhenti("Belum berhasil masuk. Coba lagi.");
-        }
-        void this.tukar(kode, rahasia).then(
-          () => jawab("Sudah masuk", "Halaman ini boleh ditutup. Lanjutkan di Rolecub."),
-          (error: Error) => (jawab("Belum berhasil masuk", "Kembali ke Rolecub, lalu coba lagi."), this.berhenti(error.message)),
-        );
+      const pintu = await bukaPintu({
+        milik: (q) => q.has("kode") || q.has("gagal"),
+        terima: async (q) => {
+          if (!q.get("kode")) throw new Error("Belum berhasil masuk. Coba lagi.");
+          await this.tukar(q.get("kode")!, rahasia);
+        },
+        gagal: (pesan) => this.berhenti(pesan),
+        berhasil: "Sudah masuk",
+        batas: BATAS_MASUK,
       });
-      await new Promise<void>((selesai, gagal) => server.once("error", gagal).listen(0, "127.0.0.1", selesai));
       const tantangan = createHash("sha256").update(rahasia).digest("hex");
-      this.menunggu = {
-        server,
-        alamat: `${this.alat.server}/api/v1/akun/masuk?port=${(server.address() as AddressInfo).port}&tantangan=${tantangan}`,
-        batas: setTimeout(() => this.berhenti("Waktu masuk habis. Coba lagi."), BATAS_MASUK),
-      };
+      this.menunggu = { ...pintu, alamat: `${this.alat.server}/api/v1/akun/masuk?port=${pintu.port}&tantangan=${tantangan}` };
     }
     await this.alat.bukaBrowser(this.menunggu.alamat).catch(() => this.berhenti("Browser tidak bisa dibuka."));
     return this.kabari();
@@ -94,8 +81,7 @@ export class Akun {
 
   /** Berhenti menunggu browser. */
   berhenti(pesan = "") {
-    clearTimeout(this.menunggu?.batas);
-    this.menunggu?.server.close();
+    this.menunggu?.tutup();
     this.menunggu = undefined;
     this.pesan = pesan;
     return this.kabari();
