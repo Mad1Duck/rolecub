@@ -17,9 +17,6 @@ COPY packages packages
 COPY apps/web apps/web
 
 WORKDIR /app/apps/web
-# kosong = tombol unduh di halaman perkenalan tidak tampil
-ARG VITE_DOWNLOAD_URL=
-ENV VITE_DOWNLOAD_URL=$VITE_DOWNLOAD_URL
 RUN bun run build
 
 FROM nginx:alpine

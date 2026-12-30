@@ -39,6 +39,8 @@ bun run dist     # pemasang Windows di release/
 
 Alamat server akun ditetapkan saat dibangun, dari `ROLECUB_SERVER` di `apps/desktop/.env` (contohnya di `.env.example`). Kosong = tombol akunnya tidak ada.
 
+Untuk merilisnya, unggah pemasang itu ke [Releases](https://github.com/Mad1Duck/rolecub/releases) dengan nama `Rolecub-Setup.exe`. Tombol unduh di web selalu mengambil rilis terbaru.
+
 - Data di `%APPDATA%\Rolecub`: `rolecub.db` (SQLite), `indeks/` (daftar perusahaan), `akun.json`, dan `akun/<id>/rolecub.db` untuk tiap akun. `ROLECUB_DATA` memakai folder lain, untuk mencoba tanpa menyentuh data asli.
 - Akun pertama yang masuk membawa salinan data yang dipakai tanpa akun. Keluar mengembalikan ke data tanpa akun.
 - Tanpa akun, lowongan diambil `src/radar` di proses terpisah, tiap pukul 06.00 WIB selama aplikasi menyala atau ada di baki. Dengan akun, `src/sinkron.ts` menyamakan dengan server tiap 30 menit. Perubahan tanpa internet dikirim begitu tersambung.
@@ -115,3 +117,5 @@ Dikerjakan proses terpisah, **pekerja** (`apps/api/src/pekerja.ts`), lewat antre
    ```
 4. Push ke `development`: `.github/workflows/deploy.yml` membangun, memigrasi, dan menyalakannya. Manual: `bun run docker:prod`.
 5. Isi `ROLECUB_SERVER` di `apps/desktop/.env` dengan domain itu, lalu bangun ulang aplikasi desktop.
+
+Repo ini publik, sedangkan deploy-nya berjalan di VPS sendiri. Workflow dari pull request orang luar menunggu persetujuan (Settings > Actions), dan jangan disetujui sebelum isinya dibaca.

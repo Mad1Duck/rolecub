@@ -1,10 +1,11 @@
 /** Halaman perkenalan, tampil di browser sebelum masuk. */
 import { Button } from "@rolecub/ui";
-import { Bell, Check, FileText, Filter, Mail, NotebookPen, PenLine } from "lucide-react";
+import { Bell, Check, Download, FileText, Filter, Mail, NotebookPen, PenLine } from "lucide-react";
 
 const MASUK = "/api/v1/akun/masuk";
-/** Alamat pemasang Windows, dari DOWNLOAD_URL saat build. Kosong = tombol unduhnya tidak tampil. */
-const DOWNLOAD_URL: string = import.meta.env.VITE_DOWNLOAD_URL || "";
+const RILIS = "https://github.com/Mad1Duck/rolecub/releases";
+/** Nama berkasnya harus sama di setiap rilis. */
+const UNDUH = `${RILIS}/latest/download/Rolecub-Setup.exe`;
 
 const NAV = [
   ["#fitur", "Fitur"],
@@ -18,8 +19,8 @@ const FITUR = [
   { judul: "Dinilai dengan CV-mu", teks: "Claude membandingkan CV dengan tiap lowongan, lalu menunjukkan yang sesuai dan yang belum terlihat.", ikon: FileText, windows: true },
   { judul: "Lamaran disiapkan", teks: "Draf surat dan jawaban ditulis dari CV-mu, lalu formulirnya terisi. Kamu yang menekan Kirim.", ikon: PenLine, windows: true },
   { judul: "Catatan di satu tempat", teks: "Lihat yang disimpan, sudah dilamar, sampai interview, lengkap dengan catatanmu.", ikon: NotebookPen },
-  { judul: "Balasan ikut tercatat", teks: "Sambungkan Gmail dengan izin baca saja. Balasan perusahaan muncul di lowongannya.", ikon: Mail, windows: true },
-  { judul: "Diingatkan follow up", teks: "Tujuh hari tanpa kabar, lowongannya ditandai dan draf follow up bisa langsung dibuat.", ikon: Bell, windows: true },
+  { judul: "Balasan ikut tercatat", teks: "Sambungkan Gmail dengan izin baca saja. Balasan perusahaan muncul di lowongannya.", ikon: Mail, windows: true, terbatas: true },
+  { judul: "Diingatkan follow up", teks: "Tujuh hari tanpa kabar, lowongannya ditandai dan draf follow up bisa langsung dibuat.", ikon: Bell, windows: true, terbatas: true },
 ];
 
 const LANGKAH = [
@@ -41,6 +42,11 @@ const TANYA = [
   ["Bisakah akunku dihapus?", "Bisa, dari menu akun. Kriteria dan catatan lamaranmu di server ikut terhapus."],
 ];
 
+const KAKI = [
+  { judul: "Rolecub", tautan: [["Unduh", UNDUH], ["Cara memasang", `${RILIS}/latest`], ["Riwayat versi", RILIS]] },
+  { judul: "Nawasena Labs", tautan: [["nawasena-labs.com", "https://nawasena-labs.com"]] },
+];
+
 const bungkus = "mx-auto w-full max-w-5xl px-5";
 const besar = "h-11 px-5 text-[15px] lg:h-11";
 
@@ -51,11 +57,9 @@ const Tombol = () => (
     <Button asChild variant="outline" className={besar}>
       <a href={MASUK}><img src="/google.svg" alt="" className="size-5" /> Masuk dengan Google</a>
     </Button>
-    {DOWNLOAD_URL && (
-      <Button asChild variant="outline" className={besar}>
-        <a href={DOWNLOAD_URL}>Unduh untuk Windows</a>
-      </Button>
-    )}
+    <Button asChild variant="outline" className={besar}>
+      <a href={UNDUH}><Download /> Unduh untuk Windows</a>
+    </Button>
   </div>
 );
 
@@ -101,12 +105,12 @@ export default function Landing({ gagal }: { gagal: boolean }) {
           <div className={bungkus}>
             <Judul>Dari mencari sampai dapat kabar</Judul>
             <ul className="mt-12 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-              {FITUR.map(({ judul, teks, ikon: Ikon, windows }) => (
+              {FITUR.map(({ judul, teks, ikon: Ikon, windows, terbatas }) => (
                 <li key={judul}>
                   <Ikon aria-hidden className="size-6 text-accent" strokeWidth={1.75} />
                   <h3 className="mt-4 text-base font-bold">{judul}</h3>
                   <p className="mt-1.5 text-[15px] leading-relaxed text-muted">{teks}</p>
-                  {windows && <p className="mt-2 text-[13px] font-medium text-accent">Di aplikasi Windows</p>}
+                  {windows && <p className="mt-2 text-[13px] font-medium text-accent">Di aplikasi Windows{terbatas && ", baru untuk penguji"}</p>}
                 </li>
               ))}
             </ul>
@@ -143,7 +147,7 @@ export default function Landing({ gagal }: { gagal: boolean }) {
                 </div>
               ))}
             </div>
-            {!DOWNLOAD_URL && <p className="mt-6 text-center text-muted">Aplikasi Windows belum dibuka untuk umum.</p>}
+            <p className="mx-auto mt-6 max-w-xl text-center leading-relaxed text-muted">Pemasangnya belum bertanda tangan digital. Kalau Windows menahannya, klik More info, lalu Run anyway.</p>
           </div>
         </section>
 
@@ -167,7 +171,37 @@ export default function Landing({ gagal }: { gagal: boolean }) {
         </section>
       </main>
 
-      <footer className="border-t py-8 text-center text-muted">Rolecub · Temukan peranmu. Lamar dengan berani.</footer>
+      <footer className="border-t bg-surface text-muted">
+        <div className={`${bungkus} grid gap-10 py-12 sm:grid-cols-4`}>
+          <div className="sm:col-span-2">
+            <p className="flex items-center gap-2 text-lg font-bold text-ink">
+              <img src="/logo.svg" alt="" className="size-7" />
+              Rolecub
+            </p>
+            <p className="mt-3 max-w-xs text-[15px] leading-relaxed">Pencari kerja remote yang menyaring, menilai, dan mencatat lamaranmu.</p>
+          </div>
+          {KAKI.map(({ judul, tautan }) => (
+            <nav key={judul} aria-label={judul}>
+              <h2 className="text-[15px] font-bold text-ink">{judul}</h2>
+              <ul className="mt-3 flex flex-col gap-3 text-[15px]">
+                {tautan.map(([nama, alamat]) => (
+                  <li key={nama}>
+                    <a href={alamat} className="hover:text-ink">
+                      {nama}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
+        </div>
+        <div className="border-t">
+          <div className={`${bungkus} flex flex-wrap justify-between gap-x-8 gap-y-2 py-5 text-[13px]`}>
+            <p>© 2026 Nawasena Labs</p>
+            <p>Tidak berafiliasi dengan Greenhouse, Lever, Ashby, atau Google.</p>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

@@ -54,11 +54,7 @@ services:
     restart: unless-stopped
 
   rolecub-web:
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
-      args:
-        VITE_DOWNLOAD_URL: ${DOWNLOAD_URL:-}
+    build: { context: ., dockerfile: apps/web/Dockerfile }
     environment:
       API_UPSTREAM: http://rolecub-api:3000
       TRUSTED_PROXY: ${TRUSTED_PROXY:-172.16.0.0/12}
