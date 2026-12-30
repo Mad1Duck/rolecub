@@ -56,7 +56,7 @@ function siapkan() {
   const balik = (b: Buffer) => Buffer.from(b).reverse();
   const brankas = { kunci: async (t: string) => balik(Buffer.from(t)), buka: async (b: Buffer) => balik(b).toString() };
   const ai = new Ai(db, brankas, (s) => siaran.push(s));
-  const gmail = new Gmail({ db, brankas, bukaBrowser: async () => {}, siarkan: () => {} });
+  const gmail = new Gmail({ klien: null, db, brankas, bukaBrowser: async () => {}, siarkan: () => {} });
   const radar = new Radar(db, () => () => {}, () => {});
   const app = buatApp({ db, sumber: radar, ai, lamar: { status: () => null, buka: async () => {}, isiUlang: async () => {}, tutup: () => {} }, gmail, akun: {} as never });
   const minta = async (method: string, alamat: string, isi?: unknown) => {

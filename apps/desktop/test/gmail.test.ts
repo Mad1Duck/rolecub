@@ -4,7 +4,7 @@ import { mock, test, type TestContext } from "node:test";
 import { hariTanpaKabar, usulanTahap } from "@rolecub/core";
 import { bukaDb, kode } from "../src/db";
 import { alamatBalas, jenisEmail, type Pesan, uraikanPesan } from "../src/gmail/baca";
-import { Gmail, kataAwal, klienSchema, pencarian } from "../src/gmail/gmail";
+import { Gmail, kataAwal, pencarian } from "../src/gmail/gmail";
 import { daftar, simpanLamaran } from "../src/lowongan";
 
 const b64 = (teks: string) => Buffer.from(teks).toString("base64url");
@@ -62,12 +62,11 @@ test("kata pencarian aman dan mencakup nama yang disambung", () => {
   const q = pencarian('acme" OR (labs)', "2026-12-20");
   assert.ok(q.includes('from:"acme OR labs"') && q.includes('subject:"acmeORlabs"'));
   assert.equal(q.split('"').length % 2, 1);
-  assert.equal(klienSchema.safeParse({ web: { client_id: "x" } }).success, false);
 });
 
 const LINK = ["https://jobs.lever.co/acme-labs/1", "https://jobs.lever.co/acme-labs/2", "https://jobs.lever.co/lain/3"];
 const ID = LINK.map(kode);
-const KLIEN = { installed: { client_id: "12-ab.apps.googleusercontent.com", client_secret: "GOCSPX-rahasia-uji" } };
+const KLIEN = { id: "12-ab.apps.googleusercontent.com", rahasia: "GOCSPX-rahasia-uji" };
 const REFRESH = "1//refresh-rahasia";
 
 /** Google tiruan di balik fetch; permintaan ke port lokal tetap sungguhan. */
@@ -85,7 +84,7 @@ function siapkan(t: TestContext) {
     g.minta.push(`${isi?.method ?? "GET"} ${url.pathname}`);
     if (url.pathname === "/token") {
       const badan = isi!.body as URLSearchParams;
-      assert.equal(badan.get("client_secret"), KLIEN.installed.client_secret);
+      assert.equal(badan.get("client_secret"), KLIEN.rahasia);
       if (badan.get("grant_type") === "refresh_token") return g.dicabut || badan.get("refresh_token") !== REFRESH ? jawab({ error: "invalid_grant" }, 400) : jawab({ access_token: "akses", expires_in: 3600 });
       const sah = createHash("sha256").update(badan.get("code_verifier")!).digest("base64url") === g.tantangan;
       return sah ? jawab({ access_token: "akses", expires_in: 3600, refresh_token: REFRESH, scope: g.izin }) : jawab({ error: "invalid_grant" }, 400);
@@ -104,7 +103,7 @@ function siapkan(t: TestContext) {
   t.after(() => mock.restoreAll());
   let browser = "";
   const balik = (b: Buffer) => Buffer.from(b).reverse();
-  const gmail = new Gmail({ db, brankas: { kunci: async (x) => balik(Buffer.from(x)), buka: async (b) => balik(b).toString() }, bukaBrowser: async (a) => void (browser = a), siarkan: () => {}, kini: () => g.kini });
+  const gmail = new Gmail({ klien: KLIEN, db, brankas: { kunci: async (x) => balik(Buffer.from(x)), buka: async (b) => balik(b).toString() }, bukaBrowser: async (a) => void (browser = a), siarkan: () => {}, kini: () => g.kini });
   t.after(() => gmail.tutup());
   const tenang = async () => {
     for (let i = 0; i < 200 && gmail.status().memeriksa; i++) await new Promise((r) => setTimeout(r, 10));
@@ -116,7 +115,6 @@ function siapkan(t: TestContext) {
     return asli(`${q.get("redirect_uri")}/?${new URLSearchParams({ state: q.get("state")!, ...ubah })}`);
   };
   const sambung = async () => {
-    await gmail.pasangKlien(KLIEN);
     await gmail.sambung();
     const hasil = await (await antar()).text();
     await tenang();
@@ -129,8 +127,7 @@ function siapkan(t: TestContext) {
 
 test("menyambungkan: izin baca saja, terkunci di database, dan state yang salah ditolak", async (t) => {
   const s = siapkan(t);
-  await assert.rejects(s.gmail.sambung(), /berkas dari Google/);
-  await s.gmail.pasangKlien(KLIEN);
+  await assert.rejects(new Gmail({ klien: null, db: s.db, brankas: {} as never, bukaBrowser: async () => {}, siarkan: () => {} }).sambung(), /belum terdaftar/);
   assert.equal((await s.gmail.sambung()).menunggu, true);
   assert.equal(s.browser().searchParams.get("scope"), "https://www.googleapis.com/auth/gmail.readonly");
   assert.equal((await s.antar({ code: "sah", state: "palsu" })).status, 404);
@@ -232,7 +229,7 @@ test("internet mati dicoba lagi; izin yang habis menunggu disambungkan ulang; me
   assert.equal(s.gmail.status().pesan, "");
 
   const putus = await s.gmail.putuskan();
-  assert.deepEqual([putus.alamat, putus.diperiksa, putus.klien], [null, null, true]);
+  assert.deepEqual([putus.alamat, putus.diperiksa], [null, null]);
   assert.ok(s.g.minta.includes("POST /revoke"));
   assert.equal(s.gmail.email(ID[0]!).email.length, 0);
   assert.equal(s.db.prepare("SELECT 1 FROM setelan WHERE kunci='gmail_izin'").get(), undefined);

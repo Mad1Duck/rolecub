@@ -6,3 +6,4 @@
 apps/radar/data
 **/__pycache__
 **/release
+**/client_secret*.json

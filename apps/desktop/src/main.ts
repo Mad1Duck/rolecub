@@ -8,7 +8,7 @@ import { Akun } from "./akun";
 import { buatApp } from "./app";
 import { bukaDb, type Db, setelan } from "./db";
 import { FormulirJendela } from "./formulir-jendela";
-import { Gmail } from "./gmail/gmail";
+import { Gmail, type Klien } from "./gmail/gmail";
 import { pindahkanToml } from "./radar/kriteria";
 import type { PesanRadar } from "./radar/proses";
 import { type Jalankan, Radar } from "./radar/radar";
@@ -16,6 +16,7 @@ import { bawaData, Sinkron } from "./sinkron";
 
 /** Alamat server akun, ditetapkan saat aplikasi dibangun (scripts/build.mjs). Kosong = tanpa akun. */
 const SERVER = (process.env.ROLECUB_SERVER ?? process.env.ROLECUB_SERVER_BAWAAN ?? "").replace(/\/+$/, "");
+const GOOGLE: Klien | null = JSON.parse(process.env.ROLECUB_GOOGLE_BAWAAN ?? "null");
 const ASAL = "app://rolecub";
 const PERIKSA_JADWAL = 5 * 60_000;
 const WEB = path.join(__dirname, "web");
@@ -86,7 +87,7 @@ function bukaProfil(akun: Akun, siapa: Pengguna | null) {
   const siarkan = (saluran: string) => (data: unknown) => void (aktif && jendela?.webContents.send("siaran", saluran, data));
   const sumber = siapa ? new Sinkron(db, akun.minta, siarkan("/radar")) : new Radar(db, ambil(folder), siarkan("/radar"));
   const ai = new Ai(db, brankas, siarkan("/ai"));
-  const gmail = new Gmail({ db, brankas, bukaBrowser: (alamat) => shell.openExternal(alamat), siarkan: siarkan("/gmail") });
+  const gmail = new Gmail({ klien: GOOGLE, db, brankas, bukaBrowser: (alamat) => shell.openExternal(alamat), siarkan: siarkan("/gmail") });
   const formulir = new FormulirJendela(db, ai, path.join(pusat, "cv-sementara"), () => jendela, siarkan("/lamar"));
   return {
     siapa,

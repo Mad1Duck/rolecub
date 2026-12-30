@@ -7,7 +7,7 @@ import type { Ai } from "./ai/ai";
 import type { Akun } from "./akun";
 import type { Db } from "./db";
 import { Galat } from "./galat";
-import { type Gmail, klienSchema } from "./gmail/gmail";
+import type { Gmail } from "./gmail/gmail";
 import { daftar, detail, hapusLamaran, simpanLamaran } from "./lowongan";
 import { bacaKriteria } from "./radar/kriteria";
 import type { Sumber } from "./radar/radar";
@@ -85,7 +85,6 @@ export function buatApp({ db, sumber, ai, lamar, gmail, akun }: { db: Db; sumber
   app.put("/ai/susulan/:id", async (c) => (ai.ubahSusulan(id(c), await badan(c, susulanSchema)), c.body(null, 204)));
 
   app.get("/gmail", (c) => c.json(gmail.status()));
-  app.put("/gmail/klien", async (c) => c.json(await gmail.pasangKlien(await badan(c, klienSchema))));
   app.post("/gmail/izin", async (c) => c.json(await gmail.sambung()));
   app.delete("/gmail/izin", (c) => c.json(gmail.berhenti()));
   app.delete("/gmail", async (c) => c.json(await gmail.putuskan()));

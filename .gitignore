@@ -8,3 +8,4 @@ dist/
 __pycache__/
 apps/radar/data/
 release/
+client_secret*.json

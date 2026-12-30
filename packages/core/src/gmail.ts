@@ -41,8 +41,6 @@ export type Susulan = { perihal: string; isi: string };
 
 /** Hanya di aplikasi desktop: email dan izinnya tidak pernah sampai ke server Rolecub. */
 export type StatusGmail = {
-  /** Berkas OAuth client sudah dipasang. */
-  klien: boolean;
   alamat: string | null;
   /** Menunggu izin di browser. */
   menunggu: boolean;

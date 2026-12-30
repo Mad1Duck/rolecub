@@ -1,7 +1,6 @@
 /** Gmail dengan izin baca saja. Yang diambil hanya email tentang lamaran yang dilacak; semuanya disimpan di laptop ini. */
 import { createHash, randomBytes } from "node:crypto";
 import type { EmailLowongan, StatusGmail } from "@rolecub/core";
-import { z } from "zod";
 import type { Brankas } from "../ai/ai";
 import { type Db, setelan, transaksi } from "../db";
 import { Galat } from "../galat";
@@ -18,14 +17,12 @@ const BATAS_MINTA = 30_000;
 const PER_LAMARAN = 25;
 /** Lamaran bisa dicatat beberapa hari sesudah dikirim. */
 const MUNDUR = 3 * 86_400_000;
-const KLIEN = "gmail_klien";
 const IZIN_TERSIMPAN = "gmail_izin";
 const ALAMAT = "gmail_alamat";
 const DIPERIKSA = "gmail_diperiksa";
 
-/** Berkas JSON dari Google Cloud Console untuk client jenis Desktop app. */
-export const klienSchema = z.object({ installed: z.object({ client_id: z.string().regex(/^[\w.-]+\.apps\.googleusercontent\.com$/), client_secret: z.string().min(10).max(200) }) }, "Pilih berkas JSON dari client jenis Desktop app");
-type Klien = { id: string; rahasia: string };
+/** Identitas Rolecub di Google, ditanam saat aplikasi dibangun (scripts/build.mjs). */
+export type Klien = { id: string; rahasia: string };
 type Lacak = { id: string; papan: string; judul: string; dilamar_pada: string | null; kata: string | null };
 
 const LOKER = ["greenhouse.io", "greenhouse-mail.io", "lever.co", "ashbyhq.com"];
@@ -47,7 +44,7 @@ class IzinHabis extends Galat {
   }
 }
 
-type Alat = { db: Db; brankas: Brankas; bukaBrowser: (alamat: string) => Promise<unknown>; siarkan: (status: StatusGmail) => void; kini?: () => number };
+type Alat = { klien: Klien | null; db: Db; brankas: Brankas; bukaBrowser: (alamat: string) => Promise<unknown>; siarkan: (status: StatusGmail) => void; kini?: () => number };
 
 export class Gmail {
   private pintu?: Pintu & { alamat: string };
@@ -71,7 +68,6 @@ export class Gmail {
   }
 
   status = (): StatusGmail => ({
-    klien: !!this.baca(KLIEN),
     alamat: this.baca(ALAMAT),
     menunggu: !!this.pintu,
     memeriksa: !!this.berjalan,
@@ -105,7 +101,7 @@ export class Gmail {
 
   private async bukaTerkunci(kunci: string) {
     const isi = this.baca(kunci);
-    if (!isi) throw new Galat(409, kunci === KLIEN ? "Pasang berkas dari Google dulu" : "Gmail belum tersambung");
+    if (!isi) throw new Galat(409, "Gmail belum tersambung");
     try {
       return await this.alat.brankas.buka(Buffer.from(isi, "base64"));
     } catch {
@@ -113,18 +109,14 @@ export class Gmail {
     }
   }
 
-  private klien = async (): Promise<Klien> => JSON.parse(await this.bukaTerkunci(KLIEN));
-
-  async pasangKlien({ installed }: z.infer<typeof klienSchema>) {
-    if (this.baca(ALAMAT)) throw new Galat(409, "Putuskan Gmail dulu");
-    this.berhenti();
-    await this.simpanTerkunci(KLIEN, JSON.stringify({ id: installed.client_id, rahasia: installed.client_secret }));
-    return this.kabari();
+  private klien() {
+    if (!this.alat.klien) throw new Galat(409, "Versi ini belum terdaftar di Google, jadi Gmail belum bisa disambungkan.");
+    return this.alat.klien;
   }
 
   /** Browser yang mengurus izinnya; Rolecub tidak pernah melihat sandi Google. */
   async sambung() {
-    const klien = await this.klien();
+    const klien = this.klien();
     this.pesan = "";
     if (!this.pintu) {
       const [rahasia, tanda] = [randomBytes(32).toString("base64url"), randomBytes(16).toString("base64url")];
@@ -193,7 +185,7 @@ export class Gmail {
     const res = await this.kirim(TOKEN, { method: "POST", body: new URLSearchParams({ client_id: klien.id, client_secret: klien.rahasia, ...isi }) });
     const data = (await res.json().catch(() => ({}))) as { access_token: string; expires_in: number; refresh_token?: string; scope?: string; error?: string };
     if (data.error === "invalid_grant") throw new IzinHabis();
-    if (data.error === "invalid_client") throw new Galat(409, "Berkas dari Google tidak berlaku lagi. Putuskan, lalu pasang yang baru.");
+    if (data.error === "invalid_client") throw new Galat(409, "Pendaftaran Rolecub di Google tidak berlaku lagi. Perbarui aplikasinya.");
     if (!res.ok || !data.access_token) throw new Galat(503, "Google sedang bermasalah. Coba lagi nanti.");
     return data;
   }
@@ -208,7 +200,7 @@ export class Gmail {
 
   private async ambil<T>(alamat: string, ulang = true): Promise<T> {
     if (!this.akses || this.akses.sampai < this.kini() + 60_000) {
-      const hasil = await this.mintaToken(await this.klien(), { grant_type: "refresh_token", refresh_token: await this.bukaTerkunci(IZIN_TERSIMPAN) });
+      const hasil = await this.mintaToken(this.klien(), { grant_type: "refresh_token", refresh_token: await this.bukaTerkunci(IZIN_TERSIMPAN) });
       this.akses = { token: hasil.access_token, sampai: this.kini() + hasil.expires_in * 1000 };
     }
     const res = await this.kirim(API + alamat, { headers: { authorization: `Bearer ${this.akses.token}` } });
@@ -219,7 +211,7 @@ export class Gmail {
       if (ulang) return this.ambil(alamat, false);
       throw new IzinHabis();
     }
-    if (/accessNotConfigured|SERVICE_DISABLED/.test(galat)) throw new Galat(409, "Gmail API belum diaktifkan di project Google Cloud-mu.");
+    if (/accessNotConfigured|SERVICE_DISABLED/.test(galat)) throw new Galat(409, "Gmail API belum diaktifkan untuk Rolecub di Google Cloud.");
     throw new Galat(503, "Gmail sedang bermasalah. Dicoba lagi nanti.");
   }
 
