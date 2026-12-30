@@ -1,0 +1,47 @@
+name: Deploy to VPS
+
+on:
+  push:
+    branches: [development]
+  workflow_dispatch:
+
+concurrency:
+  group: loker-apps-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Build & deploy
+    runs-on: [self-hosted, nawasena, production]
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          clean: true
+
+      # .env disimpan di ~/apps/loker/.env pada mesin runner, tidak pernah di-commit.
+      # Daftar isinya ada di .env.production.example.
+      - name: Inject .env
+        run: cp "$HOME/apps/loker/.env" .env
+
+      - name: Build images
+        run: docker compose -f docker-compose.prod.yml build
+
+      # `up -d` juga menjalankannya, tapi dijalankan sendiri supaya gagalnya cepat terlihat
+      - name: Run DB migrations
+        run: docker compose -f docker-compose.prod.yml run --rm --no-deps loker-migrate
+
+      - name: Deploy containers
+        run: docker compose -f docker-compose.prod.yml up -d --remove-orphans
+
+      - name: Show running containers
+        run: docker compose -f docker-compose.prod.yml ps
+
+      - name: Dump logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.prod.yml logs --tail=100
+
+      - name: Prune old images
+        run: docker image prune -f
