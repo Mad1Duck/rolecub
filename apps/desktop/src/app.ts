@@ -1,5 +1,5 @@
 /** Alamat yang dipanggil halaman, sama dengan versi server. Dipasang di app://rolecub, jadi tidak ada port yang dibuka. */
-import { CV_MAKS_MB, FAKTA_MAKS, type StatusLamar, TAHAP, TEKS_CV_MAKS } from "@rolecub/core";
+import { CV_MAKS_MB, FAKTA_MAKS, PERMINTAAN_MAKS, type StatusLamar, TAHAP, TEKS_CV_MAKS } from "@rolecub/core";
 import { kriteriaSchema } from "@rolecub/core/kriteria";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
@@ -26,6 +26,12 @@ const berkasSchema = z.object({
 const isiCvSchema = z.object({ fakta: z.string().trim().max(FAKTA_MAKS), teks: z.string().trim().max(TEKS_CV_MAKS).optional() });
 const kunciSchema = z.object({ kunci: z.string().trim().regex(/^sk-ant-[\w-]{20,}$/, "API key Claude diawali sk-ant-") });
 const nilaiSchema = z.object({ lowongan: z.array(z.string()).min(1).max(500) });
+const daftarKata = z.array(z.string().max(200)).max(100);
+/** Isi formulir yang belum tentu lengkap. */
+const usulanSchema = z.object({
+  permintaan: z.string().trim().max(PERMINTAAN_MAKS),
+  sekarang: z.object({ nama: z.string().max(40), judul: daftarKata, judul_dikecualikan: daftarKata, bentuk: daftarKata, menerima: daftarKata, umur_maksimal_hari: z.number().nullable() }),
+});
 const drafSchema = z.object({ surat: z.string().max(20_000), isi: z.array(z.string().max(10_000)).max(200) });
 const susulanSchema = z.object({ perihal: z.string().trim().max(300), isi: z.string().max(10_000) });
 const kataSchema = z.object({ kata: z.string().trim().min(2, "Nama perusahaannya terlalu pendek").max(80) });
@@ -86,6 +92,10 @@ export function buatApp({ db, sumber, ai, lamar, gmail, akun, pembaruan }: { db:
   app.put("/ai/fakta", async (c) => c.json(ai.ubahCv(await badan(c, isiCvSchema))));
   app.delete("/ai/cv", (c) => c.json(ai.hapusCv()));
   app.post("/ai/nilai", async (c) => c.json(ai.nilai((await badan(c, nilaiSchema)).lowongan), 202));
+  app.post("/ai/kriteria", async (c) => {
+    const { permintaan, sekarang } = await badan(c, usulanSchema);
+    return c.json(await ai.kriteria(permintaan, sekarang));
+  });
   app.get("/ai/draf/:id", (c) => c.json({ draf: ai.draf(id(c)) }));
   app.post("/ai/draf/:id", (c) => c.json(ai.susun(id(c)), 202));
   app.put("/ai/draf/:id", async (c) => (ai.ubahDraf(id(c), await badan(c, drafSchema)), c.body(null, 204)));

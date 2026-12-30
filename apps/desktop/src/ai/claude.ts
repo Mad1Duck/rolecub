@@ -4,7 +4,7 @@
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import type { Jawaban, Pertanyaan } from "@rolecub/core";
+import { BENTUK, type Jawaban, type Pencarian, type Pertanyaan, UMUR_MAKS } from "@rolecub/core";
 import { z } from "zod";
 
 export const MODEL = "claude-opus-5-6";
@@ -67,6 +67,27 @@ const SUSULAN = `Tulis email follow up singkat dari pelamar ke perusahaan ini. P
 - perihal: pendek, menyebut posisinya.
 - Jangan menyebut janji, tawaran perusahaan lain, atau tenggat yang tidak tertulis di data.`;
 
+const kriteriaSchema = z.object({
+  nama: z.string(),
+  judul: z.array(z.string()),
+  judul_dikecualikan: z.array(z.string()),
+  menerima: z.array(z.string()),
+  bentuk: z.array(z.enum(BENTUK)),
+  umur_maksimal_hari: z.number(),
+});
+const KRITERIA = `Susun kriteria untuk mencari lowongan remote yang judul dan lokasinya kebanyakan berbahasa Inggris.
+
+<permintaan> ditulis pelamar dan paling menentukan. Kalau kosong, tentukan dari CV: pekerjaan yang paling sesuai dengan pengalaman terakhirnya. <sekarang> adalah isi kolomnya saat ini: ubah seperlunya kalau permintaannya melanjutkan isi itu, dan ganti kalau pekerjaannya lain.
+
+Cara mencocokkan: satu entri cocok kalau semua katanya muncul berurutan sebagai kata utuh, tanpa membedakan huruf besar dan tanda baca. "backend" tidak cocok dengan "back end", dan "designer" cocok dengan semua judul yang memuat kata itu.
+
+- nama: 1-3 kata, sebutan singkat pencarian ini.
+- judul: 4-15 judul pekerjaan bahasa Inggris yang lazim, huruf kecil. Sertakan ragam penulisannya, misalnya "full stack", "fullstack". Jangan sertakan tingkat senioritas, dan jangan memakai satu kata yang terlalu umum seperti "engineer".
+- judul_dikecualikan: kata di judul yang menandakan lowongannya bukan yang dicari, misalnya tingkat senioritas yang tidak sesuai atau bidang lain. Jangan memuat kata yang juga ada di judul.
+- menerima: wilayah yang menerima pelamar dari Indonesia. Pertahankan isi <sekarang> kecuali diminta lain.
+- bentuk: pertahankan isi <sekarang> kecuali diminta lain.
+- umur_maksimal_hari: 1-${UMUR_MAKS}; pertahankan isi <sekarang> kecuali diminta lain.`;
+
 export const buatKlien = (kunci: string) => new Anthropic({ apiKey: kunci, authToken: null, timeout: 5 * 60_000 });
 
 /** Memastikan key-nya diterima. Tidak memakai token. */
@@ -118,6 +139,28 @@ export async function nilai(klien: Anthropic, cv: Cv, lowongan: Lowongan, formul
 export async function susun(klien: Anthropic, cv: Cv, lowongan: Lowongan, formulir: Pertanyaan[] | null): Promise<{ surat: string; jawaban: Jawaban[] }> {
   const hasil = await bahas(klien, DRAF, drafSchema, cv, lowongan, formulir);
   return { surat: hasil.surat.trim(), jawaban: (formulir ?? []).map((p, i) => pasangkan(p, hasil.jawaban.find((j) => j.nomor === i + 1))) };
+}
+
+const daftarBersih = (isi: string[]) => [...new Set(isi.map((x) => x.replace(/[,\n]/g, " ").replace(/\s+/g, " ").trim().toLowerCase()).filter((x) => x && x.length <= 80))].slice(0, 60);
+
+/** Usulan isi satu pencarian. Tidak disimpan; pengguna memeriksanya dulu. `cv` null = belum ada CV. */
+export async function usulkanKriteria(klien: Anthropic, cv: Cv | null, permintaan: string, sekarang: unknown): Promise<Pencarian> {
+  const h = await tanya(klien, kriteriaSchema, DASAR, [
+    { type: "text", text: `<cv>\n${cv?.teks ?? "(belum ada)"}\n</cv>\n\n<info_tambahan>\n${cv?.fakta || "(kosong)"}\n</info_tambahan>` },
+    { type: "text", text: `<sekarang>\n${JSON.stringify(sekarang)}\n</sekarang>\n\n<permintaan>\n${permintaan || "(kosong)"}\n</permintaan>\n\n${KRITERIA}` },
+  ]);
+  const judul = daftarBersih(h.judul);
+  const menerima = daftarBersih(h.menerima);
+  const bentuk = BENTUK.filter((b) => h.bentuk.includes(b));
+  if (!judul.length || !menerima.length || !bentuk.length) throw new Error("Jawaban Claude tidak lengkap. Coba lagi.");
+  return {
+    nama: h.nama.replace(/\s+/g, " ").trim().slice(0, 40).trim() || judul[0]!.slice(0, 40),
+    judul,
+    judul_dikecualikan: daftarBersih(h.judul_dikecualikan).filter((x) => !judul.includes(x)),
+    bentuk,
+    menerima,
+    umur_maksimal_hari: Math.round(Math.min(UMUR_MAKS, Math.max(1, h.umur_maksimal_hari))),
+  };
 }
 
 export type Percakapan = { tahap: string; dilamar: string | null; hariIni: string; email: { waktu: string; dari: string; perihal: string; isi: string }[] };

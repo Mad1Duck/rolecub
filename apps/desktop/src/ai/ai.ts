@@ -4,7 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { type Draf, hariIni, type Jawaban, type StatusAi, type Susulan } from "@rolecub/core";
 import { type Db, setelan } from "../db";
 import { Galat } from "../galat";
-import { bacaCv, buatKlien, cobaKunci, type Kontak, nilai, type Percakapan, pesanGalat, susul, susun } from "./claude";
+import { bacaCv, buatKlien, cobaKunci, type Kontak, nilai, type Percakapan, pesanGalat, susul, susun, usulkanKriteria } from "./claude";
 import { bacaFormulir } from "./formulir";
 
 /** Mengunci key dengan akun Windows (safeStorage). Yang tersimpan di database hanya bentuk terkuncinya. */
@@ -160,6 +160,21 @@ export class Ai {
     this.membaca = kerja;
     this.kabari();
     return kerja;
+  }
+
+  // ---- kriteria ----
+
+  /** Usulan isi satu pencarian, dari permintaan pengguna dan CV kalau ada. */
+  async kriteria(permintaan: string, sekarang: unknown) {
+    if (!setelan.baca(this.db, SAMARAN)) throw new Galat(409, "API key Claude belum dipasang");
+    const cv = this.cv();
+    if (!permintaan && !cv) throw new Galat(400, "Tulis dulu pekerjaan yang kamu cari, atau unggah CV");
+    try {
+      const milik = cv ? { ...(await this.teksCv()), fakta: cv.fakta } : null;
+      return await usulkanKriteria(await this.sambung(), milik, permintaan, sekarang);
+    } catch (error) {
+      throw new Galat(503, pesanGalat(error));
+    }
   }
 
   // ---- pekerjaan ----

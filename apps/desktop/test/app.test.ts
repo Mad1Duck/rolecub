@@ -21,7 +21,7 @@ const PDF = Buffer.from("%PDF-1.4 satu").toString("base64");
 const PDF2 = Buffer.from("%PDF-1.4 dua").toString("base64");
 
 /** Claude tiruan: mencatat semua permintaan. */
-const tiruan = { badan: [] as any[], header: [] as any[], tolak: false };
+const tiruan = { badan: [] as any[], header: [] as any[], tolak: false, kriteria: {} as object };
 const claude = createServer((req, res) => {
   let isi = "";
   req.on("data", (d) => (isi += d));
@@ -33,7 +33,7 @@ const claude = createServer((req, res) => {
     const badan = JSON.parse(isi);
     tiruan.badan.push(badan);
     const teks = badan.messages[0].content.at(-1).text as string;
-    const jawab = badan.messages[0].content[0].type === "document" ? { teks: "ISI CV DIBACA", kontak: KONTAK } : teks.includes("Tulis email follow up") ? { perihal: "Follow up", isi: "Halo, Uji" } : teks.includes("Nilai seberapa") ? { skor: 81, ringkas: "Cocok.", kuat: ["a"], kurang: [] } : { surat: "Halo", jawaban: [] };
+    const jawab = badan.messages[0].content[0].type === "document" ? { teks: "ISI CV DIBACA", kontak: KONTAK } : teks.includes("Susun kriteria") ? tiruan.kriteria : teks.includes("Tulis email follow up") ? { perihal: "Follow up", isi: "Halo, Uji" } : teks.includes("Nilai seberapa") ? { skor: 81, ringkas: "Cocok.", kuat: ["a"], kurang: [] } : { surat: "Halo", jawaban: [] };
     setTimeout(() => kirim(200, { id: "m", type: "message", role: "assistant", model: "x", content: [{ type: "text", text: JSON.stringify(jawab) }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }), 30);
   });
 });
@@ -130,6 +130,30 @@ test("CV dibaca sekali saja; penilaian dan draf memakai teksnya", async () => {
   assert.equal(baca(), 2);
   assert.ok((await s.minta("GET", "/lowongan")).data.every((l: any) => l.kecocokan.usang));
   assert.equal(s.ai.status().cv!.fakta, "Gaji 1000");
+});
+
+test("kriteria diusulkan dari permintaan dan CV, dirapikan, dan tidak tersimpan sendiri", async () => {
+  const s = siapkan();
+  const sekarang = { nama: "", judul: ["full stack"], judul_dikecualikan: [], bentuk: ["full-time"], menerima: ["asia"], umur_maksimal_hari: null };
+  const minta = (permintaan: string) => s.minta("POST", "/ai/kriteria", { permintaan, sekarang });
+  assert.equal((await minta("backend")).status, 409, "belum ada key");
+  await s.minta("PUT", "/ai/kunci", { kunci: KUNCI });
+  assert.equal((await minta(" ")).status, 400, "tanpa permintaan dan tanpa CV");
+  assert.equal(tiruan.badan.length, 0);
+
+  tiruan.kriteria = { nama: " Back  end ", judul: ["Backend", "backend ", "Node, Go", ""], judul_dikecualikan: ["Junior", "backend"], menerima: ["Asia"], bentuk: ["kontrak", "full-time"], umur_maksimal_hari: 400 };
+  const usul = await minta("backend Go");
+  assert.deepEqual(usul.data, { nama: "Back end", judul: ["backend", "node go"], judul_dikecualikan: ["junior"], bentuk: ["full-time", "kontrak"], menerima: ["asia"], umur_maksimal_hari: 60 });
+  assert.match(tiruan.badan.at(-1).messages[0].content.at(-1).text, /full stack[\s\S]*backend Go/);
+  assert.equal((await s.minta("GET", "/kriteria")).data.kriteria, null);
+  assert.equal((await s.minta("PUT", "/kriteria", { pencarian: [usul.data], abaikan_perusahaan: [] })).status, 200);
+
+  await s.minta("PUT", "/ai/cv", { nama: "cv.pdf", berkas: PDF });
+  assert.equal((await minta("")).status, 200);
+  assert.equal(baca(), 1);
+  assert.match(tiruan.badan.at(-1).messages[0].content[0].text, /ISI CV DIBACA/);
+  tiruan.kriteria = { ...tiruan.kriteria, judul: [] };
+  assert.equal((await minta("x")).status, 503);
 });
 
 test("gagal membaca CV terlihat, dan tidak diulang sendiri", async () => {

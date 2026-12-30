@@ -218,7 +218,7 @@ export default function App({ nama }: { nama?: string }) {
         </PanelBawah>
       )}
       {desktop && <Formulir baris={baris} simpan={simpan} />}
-      {bukaKriteria && atur && <PanelKriteria kriteria={atur.kriteria} onTersimpan={segarkan} onTutup={() => setBukaKriteria(false)} />}
+      {bukaKriteria && atur && <PanelKriteria kriteria={atur.kriteria} ai={ai} onCv={() => setBukaCv(true)} onTersimpan={segarkan} onTutup={() => setBukaKriteria(false)} />}
       {bukaEmail && gmail && <PanelGmail gmail={gmail} onUbah={setGmail} onTutup={() => setBukaEmail(false)} />}
       {bukaCv && ai && <PanelCv ai={ai} onUbah={setAi} onTutup={() => setBukaCv(false)} />}
     </div>

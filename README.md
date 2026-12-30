@@ -48,6 +48,7 @@ Aplikasi yang terpasang memeriksa rilis baru tiap 4 jam dan mengunduhnya di lata
 - Tanpa akun, lowongan diambil `src/radar` di proses terpisah, tiap pukul 06.00 WIB selama aplikasi menyala atau ada di baki. Dengan akun, `src/sinkron.ts` menyamakan dengan server tiap 30 menit. Perubahan tanpa internet dikirim begitu tersambung.
 - API key Claude dan token akun dikunci dengan `safeStorage` (akun Windows). Halaman hanya menerima empat karakter terakhir API key.
 - PDF CV dikirim ke Claude sekali untuk dijadikan teks (`bacaCv`). Penilaian dan draf memakai teks itu.
+- **Isi dengan AI** di Kriteria mengirim permintaan pengguna, isi kolomnya, dan teks CV kalau ada (`usulkanKriteria`). Hasilnya hanya mengisi kolom; pengguna yang menyimpan.
 - **Lamar** membuka formulir asli perusahaan di dalam jendela (`src/formulir-jendela.ts`), mengisi kolom yang kosong (`src/isian.ts`), dan memasang CV. Tombol kirim tidak pernah ditekan oleh aplikasi. Sebagian situs mengunggah CV dan menyimpan isian begitu formulirnya terisi, sebelum tombol kirim ditekan.
 
 ## Server di laptop

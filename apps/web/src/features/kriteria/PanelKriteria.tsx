@@ -1,6 +1,6 @@
-import { BENTUK, type Bentuk, type Kriteria, type Pencarian, UMUR_MAKS } from "@rolecub/core";
+import { BENTUK, type Bentuk, type Kriteria, type Pencarian, PERMINTAAN_MAKS, type StatusAi, UMUR_MAKS } from "@rolecub/core";
 import { api, Button, cn, Input, isian } from "@rolecub/ui";
-import { Plus } from "lucide-react";
+import { Plus, Sparkles } from "lucide-react";
 import { useId, useState } from "react";
 import { Galat } from "@/components";
 import { Panel } from "@/components/Panel";
@@ -33,12 +33,56 @@ function Kolom({ label, bantuan, ...props }: { label: string; bantuan?: string }
   );
 }
 
-function Satu({ isi, onUbah, onHapus }: { isi: Isian; onUbah: (isi: Isian) => void; onHapus?: () => void }) {
+type BantuanAi = { ai?: StatusAi; onCv: () => void };
+
+/** Claude mengusulkan isi kolomnya; yang tersimpan tetap yang ditekan Simpan oleh pengguna. */
+function IsiAi({ isi, onUbah, ai, onCv, sibuk, setSibuk }: { isi: Isian; onUbah: (isi: Isian) => void; ai: StatusAi; onCv: () => void; sibuk: boolean; setSibuk: (sibuk: boolean) => void }) {
+  const [permintaan, setPermintaan] = useState("");
+  const [sebelum, setSebelum] = useState<Isian>();
+  const { galat, jalankan } = useKerja();
+  if (!ai.siap)
+    return (
+      <div className="flex items-center justify-between gap-3 rounded-xl bg-surface p-4">
+        <p className="text-muted">Bisa diisi AI kalau API key Claude sudah dipasang.</p>
+        <Button type="button" variant="outline" onClick={onCv}>Pasang</Button>
+      </div>
+    );
+  const minta = async () => {
+    setSibuk(true);
+    await jalankan(async () => {
+      const sekarang = dariIsian(isi);
+      const usulan = await api<Pencarian>("/ai/kriteria", { permintaan, sekarang });
+      onUbah({ ...keIsian(usulan), kunci: isi.kunci });
+      setSebelum(isi);
+    });
+    setSibuk(false);
+  };
+  return (
+    <div className="flex flex-col gap-2 rounded-xl bg-surface p-4">
+      <Kolom label="Isi dengan AI" placeholder="Misalnya: backend Go atau Node, bukan junior, boleh kontrak" bantuan={ai.cv ? "Kosongkan untuk memakai CV-mu saja." : undefined} maxLength={PERMINTAAN_MAKS} value={permintaan} onChange={(e) => setPermintaan(e.target.value)} />
+      <Galat pesan={galat} />
+      <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
+        <p role="status" className="mr-auto text-[13px] text-muted">{sibuk ? "Claude sedang mengisi" : sebelum ? "Sudah diisi. Periksa, lalu simpan." : ""}</p>
+        {sebelum && !sibuk && (
+          <button type="button" className="cursor-pointer rounded-lg px-1 font-medium text-accent" onClick={() => (onUbah(sebelum), setSebelum(undefined))}>
+            Kembalikan
+          </button>
+        )}
+        <Button type="button" variant="outline" disabled={sibuk || (!permintaan.trim() && !ai.cv)} onClick={() => void minta()}>
+          <Sparkles /> {sibuk ? "Mengisi" : "Isi"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function Satu({ isi, onUbah, onHapus, ai, onCv, sibuk, setSibuk }: { isi: Isian; onUbah: (isi: Isian) => void; onHapus?: () => void; sibuk: boolean; setSibuk: (sibuk: boolean) => void } & BantuanAi) {
   const id = useId();
   const ubah = (sebagian: Partial<Isian>) => onUbah({ ...isi, ...sebagian });
   return (
-    <fieldset className="flex min-w-0 flex-col gap-4 rounded-xl border p-4">
+    <fieldset disabled={sibuk} className="flex min-w-0 flex-col gap-4 rounded-xl border p-4">
       <legend className="sr-only">{isi.nama || "Pencarian baru"}</legend>
+      {ai && <IsiAi isi={isi} onUbah={onUbah} ai={ai} onCv={onCv} sibuk={sibuk} setSibuk={setSibuk} />}
       <div>
         <div className="flex items-center justify-between">
           <label htmlFor={`${id}-n`} className="font-semibold">Nama pencarian</label>
@@ -73,8 +117,9 @@ function Satu({ isi, onUbah, onHapus }: { isi: Isian; onUbah: (isi: Isian) => vo
   );
 }
 
-/** `kriteria` null = belum pernah diisi. */
-export function PanelKriteria({ kriteria, onTersimpan, onTutup }: { kriteria: Kriteria | null; onTersimpan: () => void; onTutup: () => void }) {
+/** `kriteria` null = belum pernah diisi. `ai` hanya ada di aplikasi desktop. */
+export function PanelKriteria({ kriteria, ai, onCv, onTersimpan, onTutup }: { kriteria: Kriteria | null; onTersimpan: () => void; onTutup: () => void } & BantuanAi) {
+  const [mengisi, setMengisi] = useState(false);
   const [awal] = useState(() => ({ daftar: kriteria ? kriteria.pencarian.map(keIsian) : [keIsian()], abaikan: gabung(kriteria?.abaikan_perusahaan ?? []) }));
   const [daftar, setDaftar] = useState(awal.daftar);
   const [abaikan, setAbaikan] = useState(awal.abaikan);
@@ -95,6 +140,10 @@ export function PanelKriteria({ kriteria, onTersimpan, onTutup }: { kriteria: Kr
           <Satu
             key={isi.kunci}
             isi={isi}
+            ai={ai}
+            onCv={onCv}
+            sibuk={mengisi}
+            setSibuk={setMengisi}
             onUbah={(baru) => setDaftar((d) => d.map((x) => (x.kunci === baru.kunci ? baru : x)))}
             onHapus={daftar.length > 1 ? () => setDaftar((d) => d.filter((x) => x.kunci !== isi.kunci)) : undefined}
           />
@@ -106,7 +155,7 @@ export function PanelKriteria({ kriteria, onTersimpan, onTutup }: { kriteria: Kr
         )}
         <Kolom label="Perusahaan yang diabaikan" placeholder="Opsional" value={abaikan} onChange={(e) => setAbaikan(e.target.value)} />
         <Galat pesan={galat} />
-        <Button className="self-end" disabled={sibuk || !berubah}>{sibuk ? "Menyimpan" : "Simpan"}</Button>
+        <Button className="self-end" disabled={sibuk || mengisi || !berubah}>{sibuk ? "Menyimpan" : "Simpan"}</Button>
       </form>
     </Panel>
   );

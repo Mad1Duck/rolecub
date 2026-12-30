@@ -71,6 +71,8 @@ export type StatusLamar = {
 /** Tinggi bilah aplikasi di atas formulir, dalam piksel CSS. */
 export const TINGGI_BILAH = 64;
 
+/** Panjang permintaan saat kriteria diisi dengan AI. */
+export const PERMINTAAN_MAKS = 1000;
 export const TEKS_CV_MAKS = 30_000;
 export const FAKTA_MAKS = 5000;
 export const CV_MAKS_MB = 5;
