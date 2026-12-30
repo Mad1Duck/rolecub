@@ -10,6 +10,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Frontend dibangun di dalam Dockerfile masing-masing (Vite + nginx), jadi tidak perlu job terpisah.
   deploy:
     name: Build & deploy
     runs-on: [self-hosted, nawasena, production]

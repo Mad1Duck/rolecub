@@ -10,6 +10,7 @@ Monorepo Bun:
 | --- | --- |
 | `apps/desktop` | Aplikasi Windows (Electron). Bisa dipakai tanpa akun dan tanpa server. |
 | `apps/web` | Halaman (React + Vite), dipakai di browser dan di aplikasi desktop. |
+| `apps/web-landing` | Halaman perkenalan, statis. |
 | `apps/api` | Server (Hono + hono-forge + Drizzle + Postgres + BullMQ): akun, kriteria, lamaran, dan lowongan bersama. |
 | `apps/radar` | Pengambil lowongan di server (Python). |
 | `packages/core`, `packages/ui` | Aturan dan tipe bersama; gaya dan komponen bersama. |
@@ -50,7 +51,7 @@ Alamat server akun ditetapkan saat dibangun, dari `ROLECUB_SERVER` di `apps/desk
 
 ```sh
 bun install
-bun run docker:dev       # semuanya, lalu buka http://localhost:8088
+bun run docker:dev       # semuanya, lalu buka http://localhost:8088, landing http://localhost:8089
 ```
 
 Tanpa Docker untuk API dan web:
@@ -58,7 +59,7 @@ Tanpa Docker untuk API dan web:
 ```sh
 bun run infra:up         # Postgres :5436, Redis :6386
 bun run db:migrate
-bun run dev              # API :3110, web http://localhost:5178
+bun run dev              # API :3110, web http://localhost:5178, landing http://localhost:5179
 ```
 
 `bun run test` butuh Redis dan Postgres yang sudah termigrasi. `bun run typecheck` memeriksa tipe.
@@ -66,7 +67,7 @@ bun run dev              # API :3110, web http://localhost:5178
 Memperbarui container:
 
 ```sh
-bun run docker:dev       # API dan web; pekerja tidak disentuh
+bun run docker:dev       # API, web, dan landing; pekerja tidak disentuh
 bun run docker:pekerja   # pekerja; ditolak selagi pengambilan berjalan (--paksa untuk tetap jalan)
 ```
 
@@ -76,7 +77,7 @@ Perbarui pekerja kalau `apps/radar`, `apps/api/src/infra`, atau skema database b
 
 Tanpa `GOOGLE_CLIENT_ID`, development memakai **login uji**: isi nama apa saja. Di production login uji tidak ada dan Google wajib diatur.
 
-Google Cloud Console > OAuth client ID jenis Web, dengan redirect URI `<alamat>/api/v1/akun/google/callback`. Yang diminta hanya nama (`openid profile`), dan yang disimpan hanya nama serta id akun Google.
+Cara membuat client Google-nya: [panduan login](apps/api/README.md). Yang diminta hanya nama (`openid profile`), dan yang disimpan hanya nama serta id akun Google.
 
 Aplikasi desktop masuk lewat browser: ia menunggu di port sementara di 127.0.0.1, menerima kode sekali pakai, lalu menukarnya dengan token memakai rahasia yang tidak pernah lewat browser.
 
@@ -107,6 +108,6 @@ Dikerjakan proses terpisah, **pekerja** (`apps/api/src/pekerja.ts`), lewat antre
 
 1. Buat database dan penggunanya di Postgres bersama.
 2. Di mesin runner, isi `~/apps/rolecub/.env` menurut `.env.production.example`.
-3. Arahkan domain (HTTPS) ke `rolecub-web:80`.
+3. Arahkan domain aplikasi (HTTPS) ke `rolecub-web:80` dan domain landing ke `rolecub-landing:80`.
 4. Push ke `development`: `.github/workflows/deploy.yml` membangun, memigrasi, dan menyalakannya. Manual: `bun run docker:prod`.
 5. Isi `ROLECUB_SERVER` di `apps/desktop/.env` dengan domain itu, lalu bangun ulang aplikasi desktop.

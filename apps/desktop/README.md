@@ -24,7 +24,7 @@ Buka [Audience](https://console.cloud.google.com/auth/audience):
 3. Name: `Rolecub Desktop`, lalu klik **Create**.
 4. Unduh JSON-nya.
 
-Login akun Rolecub memakai client lain yang berjenis Web. Lihat bagian Login di [README utama](../../README.md#login).
+Login akun Rolecub memakai client lain yang berjenis Web. Caranya di [panduan login](../api/README.md).
 
 ## 4. Taruh berkasnya, lalu bangun
 
