@@ -33,6 +33,14 @@ class Saring(unittest.TestCase):
             self.assertEqual(r.lokasi_status(l, P["menerima"]), h, l)
 
 
+class Remote(unittest.TestCase):
+    def test_tanpa_kriteria(self):
+        b = {**B, "judul": "Accountant", "bentuk": "kontrak", "lokasi": "Remote (US)", "papan": "a", "sistem": "lever", "tenggat": "", "pertama": "x", "terakhir": "x", "link": "https://a.test/1", "isi": ""}
+        lolos = lambda **k: len(r.baris_remote(None, [{**b, **k}], HARI.isoformat()))
+        self.assertEqual((lolos(), lolos(remote=0), lolos(posting=""), lolos(posting="2026-10-28"), lolos(link="javascript:x")), (1, 0, 0, 0, 0))
+        self.assertEqual(lolos(posting="2026-10-29"), 1)
+
+
 class Rapikan(unittest.TestCase):
     def test_tiga_sistem(self):
         g = r.rapikan("greenhouse", "a", {"title": "T", "location": {"name": "Remote - APAC"}, "first_published": "2026-12-01T01:00:00-05:00", "absolute_url": "u", "content": "&lt;p&gt;UTC &amp;amp; +7&lt;/p&gt;"})

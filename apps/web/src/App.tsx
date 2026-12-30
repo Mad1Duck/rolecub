@@ -1,5 +1,6 @@
-import { type Lowongan, type StatusAi, type StatusLamar, TARGET_LAMARAN } from "@loker/core";
+import { type Kriteria, type Lowongan, type StatusAi, type StatusLamar, TARGET_LAMARAN } from "@loker/core";
 import { Button, cn, Input } from "@loker/ui";
+import { SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Gagal } from "./components";
 import { Maskot } from "./components/Maskot";
@@ -8,10 +9,13 @@ import { desktop } from "./desktop";
 import { BilahFormulir } from "./features/ai/BilahFormulir";
 import { PanelCv } from "./features/ai/PanelCv";
 import { BarisNilai } from "./features/ai/Penilaian";
+import { TombolAkun } from "./features/akun/TombolAkun";
+import { PanelKriteria } from "./features/kriteria/PanelKriteria";
 import { Daftar } from "./features/lowongan/Daftar";
 import { Detail } from "./features/lowongan/Detail";
 import { type Simpan, useLowongan } from "./features/lowongan/useLowongan";
 import { useLive } from "./useLive";
+import { useLoad } from "./useLoad";
 import { useLebar, usePilihan } from "./usePilihan";
 
 const cocok = (b: Lowongan) => b.hasil.some((h) => h.status === "cocok");
@@ -64,19 +68,25 @@ function Formulir({ baris, simpan }: { baris?: Lowongan[]; simpan: Simpan }) {
   return lamar && <BilahFormulir lamar={lamar} onTerkirim={catat} />;
 }
 
-export default function App() {
+export default function App({ nama }: { nama?: string }) {
   const [versi, setVersi] = useState(0);
   const { baris, error, reload, simpan } = useLowongan(versi);
+  const { data: atur } = useLoad<{ kriteria: Kriteria | null }>("/kriteria", versi);
+  const belumDiatur = atur?.kriteria === null;
+  const [bukaKriteria, setBukaKriteria] = useState(false);
+  useEffect(() => setBukaKriteria(belumDiatur), [belumDiatur]);
   const [saringan, setSaringan] = useState<Saringan>("semua");
-  const [pencarian, setPencarian] = useState("");
+  const [pencarianDipilih, setPencarian] = useState("");
   const [cari, setCari] = useState("");
   const [urut, setUrut] = useState<"cv" | "baru">("cv");
   const [bukaCv, setBukaCv] = useState(false);
-  const { data: ai, setData: setAi } = useLive<StatusAi>("/ai");
+  const { data: ai, setData: setAi } = useLive<StatusAi>(desktop ? "/ai" : null);
   const lebar = useLebar();
   const { id, buka, tutup } = usePilihan(lebar);
 
   const semuaPencarian = useMemo(() => [...new Set(baris?.flatMap((b) => b.hasil.map((h) => h.pencarian)))].sort(), [baris]);
+  // pencariannya bisa sudah dihapus dari kriteria
+  const pencarian = semuaPencarian.includes(pencarianDipilih) ? pencarianDipilih : "";
   const kata = cari.trim().toLowerCase();
   // angka di saringan mengikuti pencarian dan kata yang dipilih
   const dasar = (baris ?? []).filter((b) => (!pencarian || b.hasil.some((h) => h.pencarian === pencarian)) && (!kata || `${b.judul} ${b.perusahaan} ${b.lokasi}`.toLowerCase().includes(kata)));
@@ -105,16 +115,22 @@ export default function App() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-6xl flex-col lg:px-6">
       <header className="z-10 flex flex-wrap items-center gap-x-2 gap-y-1 bg-white px-5 pt-3 lg:sticky lg:top-0 lg:h-14 lg:gap-x-3 lg:px-0 lg:pt-0">
-        <h1 className="text-lg font-bold">Loker Radar</h1>
+        <h1 className="mr-auto text-lg font-bold lg:mr-0">Loker Radar</h1>
         {baris && (
           <span className="text-[13px] text-muted max-sm:hidden">
             {baris.filter(terkirim).length}/{TARGET_LAMARAN} dilamar
           </span>
         )}
         <Pengambilan onHasil={segarkan} />
-        <Button variant="outline" className="max-lg:px-2.5" disabled={!ai} onClick={() => setBukaCv(true)}>
-          CV
+        <Button variant="outline" className="max-lg:px-2.5" disabled={!atur} onClick={() => setBukaKriteria(true)}>
+          <SlidersHorizontal /> <span className="max-sm:sr-only">Kriteria</span>
         </Button>
+        {desktop && (
+          <Button variant="outline" className="max-lg:px-2.5" disabled={!ai} onClick={() => setBukaCv(true)}>
+            CV
+          </Button>
+        )}
+        <TombolAkun nama={nama} />
       </header>
 
       <div className="z-10 flex flex-col gap-2 border-b bg-white px-5 py-3 lg:sticky lg:top-14 lg:h-14 lg:flex-row lg:items-center lg:gap-10 lg:px-0 lg:py-0">
@@ -163,7 +179,8 @@ export default function App() {
           ) : (
             <div className="flex flex-col items-center gap-4 px-6 py-16 text-center text-muted">
               <Maskot className="w-24" />
-              {baris.length ? "Tidak ada lowongan di saringan ini." : "Belum ada lowongan. Yang ditemukan muncul di sini selama pengambilan berjalan."}
+              {belumDiatur ? "Isi dulu pekerjaan yang kamu cari." : baris.length ? "Tidak ada lowongan di saringan ini." : desktop ? "Belum ada lowongan. Yang ditemukan muncul di sini selama pengambilan berjalan." : "Belum ada lowongan yang cocok. Tambah judul atau wilayah di Kriteria."}
+              {belumDiatur && <Button onClick={() => setBukaKriteria(true)}>Isi kriteria</Button>}
             </div>
           )}
         </section>
@@ -183,6 +200,7 @@ export default function App() {
         </PanelBawah>
       )}
       {desktop && <Formulir baris={baris} simpan={simpan} />}
+      {bukaKriteria && atur && <PanelKriteria kriteria={atur.kriteria} onTersimpan={segarkan} onTutup={() => setBukaKriteria(false)} />}
       {bukaCv && ai && <PanelCv ai={ai} onUbah={setAi} onTutup={() => setBukaCv(false)} />}
     </div>
   );

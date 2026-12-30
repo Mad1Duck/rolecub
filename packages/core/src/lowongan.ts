@@ -1,10 +1,15 @@
 import type { Kecocokan } from "./ai";
-import type { Lamaran, Tahap } from "./lamaran";
+import type { Lamaran } from "./lamaran";
 
 /** Hasil saringan radar.py. "cocok" = wilayahnya disebut, "cek" = hanya tertulis Remote. */
 export const STATUS = ["cocok", "cek"] as const;
 export type Status = (typeof STATUS)[number];
 export const NAMA_STATUS: Record<Status, string> = { cocok: "Cocok", cek: "Perlu dicek" };
+
+export const BENTUK = ["full-time", "part-time", "kontrak", "magang"] as const;
+export type Bentuk = (typeof BENTUK)[number];
+/** Yang lebih lama dari ini tidak disimpan server, dalam hari. */
+export const UMUR_MAKS = 60;
 
 export type Lowongan = {
   id: string;
@@ -22,18 +27,6 @@ export type Lowongan = {
 };
 export type DetailLowongan = Lowongan & { isi: string; pertama: string; terakhir: string };
 
-export type Ringkasan = {
-  /** Tanggal pengambilan terakhir; null = belum pernah impor. */
-  terakhir: string | null;
-  /** Masih memakai data contoh dari `bun run seed`. */
-  contoh: boolean;
-  cocok: number;
-  cek: number;
-  terkirim: number;
-  pencarian: string[];
-  tahap: Partial<Record<Tahap, number>>;
-};
-
 export type StatusRadar = {
   berjalan: boolean;
   /** Kalimat kemajuan selama berjalan. */
@@ -46,6 +39,8 @@ export type StatusRadar = {
   cobaLagi: string | null;
   berikutnya: string | null;
   selesai: string | null;
+  /** Hanya di aplikasi desktop dengan akun: yang berjalan adalah penyamaan dengan server, bukan pengambilan. */
+  sinkron?: boolean;
 };
 
 /** Tanggal hari ini di WIB, YYYY-MM-DD. */

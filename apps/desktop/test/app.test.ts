@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
+import { hariIni } from "@loker/core";
 import { Ai } from "../src/ai/ai";
 import { pasangkan } from "../src/ai/claude";
 import { alamatFormulir, uraikan } from "../src/ai/formulir";
@@ -54,7 +55,7 @@ function siapkan() {
   const balik = (b: Buffer) => Buffer.from(b).reverse();
   const ai = new Ai(db, { kunci: async (t) => balik(Buffer.from(t)), buka: async (b) => balik(b).toString() }, (s) => siaran.push(s));
   const radar = new Radar(db, () => () => {}, () => {});
-  const app = buatApp({ db, radar, ai, lamar: { status: () => null, buka: async () => {}, isiUlang: async () => {}, tutup: () => {} }, bukaKriteria: () => {} });
+  const app = buatApp({ db, sumber: radar, ai, lamar: { status: () => null, buka: async () => {}, isiUlang: async () => {}, tutup: () => {} }, akun: {} as never });
   const minta = async (method: string, alamat: string, isi?: unknown) => {
     const res = await app.request(`/api/v1${alamat}`, { method, body: isi === undefined ? undefined : JSON.stringify(isi), headers: { "content-type": "application/json" } });
     const teks = await res.text();
@@ -188,4 +189,34 @@ test("formulir: pertanyaan, alamat, dan isian", () => {
   assert.deepEqual(isian[0], { kolom: ["question_1"], isi: ["Ya"] });
   assert.ok(!JSON.stringify(isian).includes("question_2") && !JSON.stringify(isian).includes("LinkedIn"));
   assert.deepEqual(isian.at(-1), { kolom: ["cover_letter_text", "comments"], isi: ["S"] });
+});
+
+test("kriteria: ditolak kalau keliru, dan langsung menyaring ulang yang sudah terambil", async () => {
+  const s = siapkan();
+  const isi = (judul: string, ubah = {}) => ({ pencarian: [{ nama: "p", judul: [judul], judul_dikecualikan: [], bentuk: ["full-time"], menerima: ["global"], umur_maksimal_hari: 60 }], abaikan_perusahaan: [], ...ubah });
+  assert.deepEqual((await s.minta("GET", "/kriteria")).data, { kriteria: null });
+  assert.equal((await s.minta("POST", "/radar")).status, 409, "belum ada kriteria");
+  const keliru = await s.minta("PUT", "/kriteria", { ...isi("x"), pencarian: [] });
+  assert.equal(keliru.status, 400);
+  assert.match(keliru.data.error.message, /Belum ada pencarian/);
+  // tanggalnya mengikuti hari ini, supaya tes ini tidak kedaluwarsa
+  s.db.prepare("UPDATE lowongan SET posting=?1, terakhir=?1").run(hariIni());
+  assert.equal((await s.minta("PUT", "/kriteria", isi("kerja 1"))).data.kriteria.pencarian[0].nama, "p");
+  assert.deepEqual((await s.minta("GET", "/lowongan")).data.map((l: any) => [l.id, l.hasil]), [[ID[1], [{ pencarian: "p", status: "cek" }]]]);
+  await s.minta("PUT", "/kriteria", isi("kerja", { abaikan_perusahaan: ["A"] }));
+  assert.equal((await s.minta("GET", "/lowongan")).data.length, 0);
+});
+
+test("akun berganti: yang sedang dinilai tetap tersimpan, yang menunggu dibatalkan, tanpa siaran", async () => {
+  const s = siapkan();
+  await s.minta("PUT", "/ai/kunci", { kunci: KUNCI });
+  await s.minta("PUT", "/ai/cv", { nama: "cv.pdf", berkas: PDF });
+  await s.tenang();
+  await s.minta("POST", "/ai/nilai", { lowongan: ID });
+  s.siaran.length = 0;
+  await s.ai.tutup();
+  assert.equal((s.db.prepare("SELECT count(*) n FROM kecocokan").get() as any).n, 2);
+  s.db.close();
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(s.siaran.length, 0);
 });

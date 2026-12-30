@@ -3,12 +3,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { type Kriteria, saring, statusLokasi } from "@loker/core";
 import { bukaDb } from "../src/db";
-import { bacaKriteria, type Kriteria } from "../src/radar/kriteria";
+import { bacaKriteria, pindahkanToml, tulisKriteria } from "../src/radar/kriteria";
 import { daftar as daftarPapan, lengkapi, type Papan, papanDari } from "../src/radar/papan";
 import { dikenal, Pengambil, simpan } from "../src/radar/pengambil";
 import { jadwalTerakhir, Radar } from "../src/radar/radar";
-import { bentukJudul, polos, rapikan, saring, statusLokasi } from "../src/radar/saring";
+import { bentukJudul, polos, rapikan } from "../src/radar/seragam";
 
 const P = { nama: "x", judul: ["product designer"], judul_dikecualikan: ["intern"], bentuk: ["full-time" as const], menerima: ["apac", "asia", "global"], umur_maksimal_hari: 30 };
 const B = { judul: "Senior Product Designer", posting: "2026-12-20", remote: true, bentuk: "full-time" as const, lokasi: "Remote, Global", link: "u" };
@@ -64,13 +65,27 @@ test("perusahaan dari alamat", () => {
   })) assert.deepEqual(papanDari(u), h, u);
 });
 
-test("kriteria: berkas asli diterima, salah ketik ditolak dengan pesan yang menunjuk isiannya", () => {
+test("kriteria dari loker.toml versi lama dipindahkan sekali; yang rusak dibiarkan", (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "loker-uji-"));
+  t.after(() => fs.rmSync(folder, { recursive: true }));
   const asli = fs.readFileSync("../radar/loker.toml", "utf-8");
-  assert.ok(bacaKriteria(asli).pencarian.length >= 2);
-  for (const [lama, baru, pesan] of [["umur_maksimal_hari", "umur_maksimum", /umur_maksim/], ['"full-time"]', '"fulltime"]', /bentuk/], ["jumlah_papan = 1000", 'jumlah_papan = "x"', /jumlah_papan/], ['"ashby"]', '"linkedin"]', /sumber/], ["benih = 1", "benih = ", /tidak bisa dibaca/]] as const) {
-    assert.ok(asli.includes(lama));
-    assert.throws(() => bacaKriteria(asli.replace(lama, baru)), pesan);
-  }
+  const berkas = path.join(folder, "loker.toml");
+  const db = bukaDb(":memory:");
+  pindahkanToml(db, folder);
+  assert.equal(bacaKriteria(db), null);
+
+  t.mock.method(console, "error", () => {});
+  fs.writeFileSync(berkas, asli.replace("umur_maksimal_hari = 30", "umur_maksimal_hari = "));
+  pindahkanToml(db, folder);
+  assert.equal(bacaKriteria(db), null);
+  assert.ok(fs.existsSync(berkas));
+
+  fs.writeFileSync(berkas, asli.replace("umur_maksimal_hari = 30", "umur_maksimal_hari = 90"));
+  pindahkanToml(db, folder);
+  const k = bacaKriteria(db)!;
+  assert.deepEqual(k.pencarian.map((p) => [p.nama, p.umur_maksimal_hari]), [["uiux", 60], ["engineer", 30]]);
+  assert.deepEqual(k.abaikan_perusahaan, ["jobgether"]);
+  assert.deepEqual(fs.readdirSync(folder), ["loker.toml.lama"]);
 });
 
 test("tanggal pertama terlihat tidak berubah", () => {
@@ -83,13 +98,14 @@ test("tanggal pertama terlihat tidak berubah", () => {
 
 // ---- pengambilan utuh dengan indeks dan perusahaan buatan ----
 
-const ATUR: Kriteria = { umum: { sumber: ["greenhouse", "ashby"], jumlah_papan: 40, benih: 1, abaikan_perusahaan: ["Buang"] }, pencarian: [{ ...P, judul: ["designer"], judul_dikecualikan: [], menerima: ["global"] }] };
+const UMUM = { sampel: 40, benih: 1 };
+const ATUR: Kriteria = { abaikan_perusahaan: ["Buang"], pencarian: [{ ...P, judul: ["designer"], judul_dikecualikan: [], menerima: ["global"] }] };
 const HARI = "2026-12-30";
 function siapkan(t: { after: (f: () => void) => void }) {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), "loker-uji-"));
   const db = bukaDb(":memory:");
   t.after(() => (db.close(), fs.rmSync(data, { recursive: true })));
-  const s = { data, db, mati: new Set<string>(), diminta: [] as string[], diambil: [] as string[], laporan: [] as any[], jalan: async (_status = "ok"): Promise<string[]> => [] };
+  const s = { data, db, mati: new Set<string>(), diminta: [] as string[], diambil: [] as string[], laporan: [] as any[], atur: ATUR, jalan: async (_status = "ok"): Promise<string[]> => [] };
   const teks = async (url: string) => {
     if (s.mati.has("semua")) throw new Error("putus");
     if (url.endsWith("collinfo.json")) return JSON.stringify([{ id: "BARU" }]);
@@ -101,7 +117,8 @@ function siapkan(t: { after: (f: () => void) => void }) {
     return Array.from({ length: 50 }, (_, i) => JSON.stringify({ url: `https://${host}/p${halaman.at(-1)}x${i}/1` })).join("\n");
   };
   s.jalan = (status = "ok") =>
-    new Pengambil(db, data, ATUR, HARI, (k) => s.laporan.push(k), {
+    new Pengambil(db, data, () => s.atur, HARI, (k) => s.laporan.push(k), {
+      umum: UMUM,
       ambil: async (papan: Papan) => {
         s.diambil.push(papan.join("/"));
         return { papan, status, lowongan: status === "ok" ? [{ judul: "Designer", lokasi: "Remote, Global", remote: true, bentuk: "", posting: "2026-12-20", tenggat: "", link: `https://x.test/${papan.join("/")}`, isi: "isi" }] : [] };
@@ -117,7 +134,7 @@ test("hasil masuk sebelum daftar lengkap, sampelnya tetap, dan tidak ada yang di
   const pertama = s.laporan.findIndex((x) => x.tersimpan);
   const lengkap = s.laporan.findIndex((x) => x.kemajuan?.startsWith("Mendata perusahaan: 4 dari 4"));
   assert.ok(pertama >= 0 && pertama < lengkap, `${pertama} ${lengkap}`);
-  for (const p of dikenal(s.data, ATUR.umum).slice(0, 40)) assert.ok(s.diambil.includes(p.join("/")));
+  for (const p of dikenal(s.data, UMUM).slice(0, 40)) assert.ok(s.diambil.includes(p.join("/")));
   assert.equal(new Set(s.diambil).size, s.diambil.length);
   assert.equal((s.db.prepare("SELECT count(*) n FROM hasil").get() as any).n, s.diambil.length);
 });
@@ -154,6 +171,15 @@ test("internet mati: gagal, dan hasil lama tidak dikosongkan", async (t) => {
   assert.equal(jumlah(), lama);
 });
 
+test("kriteria yang diubah selagi mengambil langsung dipakai", async (t) => {
+  const s = siapkan(t);
+  const jalan = s.jalan();
+  await new Promise((r) => setTimeout(r, 5));
+  s.atur = { ...ATUR, pencarian: [{ ...ATUR.pencarian[0]!, nama: "baru" }] };
+  await jalan;
+  assert.deepEqual(s.db.prepare("SELECT DISTINCT pencarian FROM hasil").all().map((b) => b.pencarian), ["baru"]);
+});
+
 // ---- jadwal ----
 
 test("jadwal 06.00 WIB: yang terlewat dikejar, yang gagal diulang tiga kali lalu menunggu besok", () => {
@@ -167,6 +193,9 @@ test("jadwal 06.00 WIB: yang terlewat dikejar, yang gagal diulang tiga kali lalu
   const db = bukaDb(":memory:");
   const buat = () => new Radar(db, (hari, terima) => ((kirim = terima), mulai.push(hari), () => {}), () => {}, () => kini);
   let r = buat();
+  r.periksa();
+  assert.equal(mulai.length, 0, "belum ada kriteria");
+  tulisKriteria(db, ATUR);
   r.periksa();
   assert.equal(r.status().berjalan, true);
   assert.throws(() => r.mulai(), /sedang berjalan/);

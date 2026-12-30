@@ -1,84 +1,9 @@
 {
-  "id": "9936b4d7-cf34-453c-abe0-12dd82ba8165",
+  "id": "4b269cde-14c9-41b6-8d6f-8098add83f9e",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.hasil": {
-      "name": "hasil",
-      "schema": "",
-      "columns": {
-        "lowongan_id": {
-          "name": "lowongan_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "pencarian": {
-          "name": "pencarian",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "hasil_pencarian_index": {
-          "name": "hasil_pencarian_index",
-          "columns": [
-            {
-              "expression": "pencarian",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "hasil_lowongan_id_lowongan_id_fk": {
-          "name": "hasil_lowongan_id_lowongan_id_fk",
-          "tableFrom": "hasil",
-          "tableTo": "lowongan",
-          "columnsFrom": [
-            "lowongan_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "hasil_lowongan_id_pencarian_pk": {
-          "name": "hasil_lowongan_id_pencarian_pk",
-          "columns": [
-            "lowongan_id",
-            "pencarian"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.impor": {
       "name": "impor",
       "schema": "",
@@ -96,8 +21,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "created_at": {
-          "name": "created_at",
+        "dibuat": {
+          "name": "dibuat",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
@@ -112,14 +37,72 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.kode_masuk": {
+      "name": "kode_masuk",
+      "schema": "",
+      "columns": {
+        "kode_hash": {
+          "name": "kode_hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "pengguna_id": {
+          "name": "pengguna_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tantangan": {
+          "name": "tantangan",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dibuat": {
+          "name": "dibuat",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "kode_masuk_pengguna_id_pengguna_id_fk": {
+          "name": "kode_masuk_pengguna_id_pengguna_id_fk",
+          "tableFrom": "kode_masuk",
+          "tableTo": "pengguna",
+          "columnsFrom": [
+            "pengguna_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.lamaran": {
       "name": "lamaran",
       "schema": "",
       "columns": {
+        "pengguna_id": {
+          "name": "pengguna_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "lowongan_id": {
           "name": "lowongan_id",
-          "type": "uuid",
-          "primaryKey": true,
+          "type": "text",
+          "primaryKey": false,
           "notNull": true
         },
         "tahap": {
@@ -141,16 +124,45 @@
           "primaryKey": false,
           "notNull": false
         },
-        "updated_at": {
-          "name": "updated_at",
+        "diubah": {
+          "name": "diubah",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "lamaran_lowongan_index": {
+          "name": "lamaran_lowongan_index",
+          "columns": [
+            {
+              "expression": "lowongan_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
+        "lamaran_pengguna_id_pengguna_id_fk": {
+          "name": "lamaran_pengguna_id_pengguna_id_fk",
+          "tableFrom": "lamaran",
+          "tableTo": "pengguna",
+          "columnsFrom": [
+            "pengguna_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "lamaran_lowongan_id_lowongan_id_fk": {
           "name": "lamaran_lowongan_id_lowongan_id_fk",
           "tableFrom": "lamaran",
@@ -165,7 +177,15 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "lamaran_pengguna_id_lowongan_id_pk": {
+          "name": "lamaran_pengguna_id_lowongan_id_pk",
+          "columns": [
+            "pengguna_id",
+            "lowongan_id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -177,10 +197,9 @@
       "columns": {
         "id": {
           "name": "id",
-          "type": "uuid",
+          "type": "text",
           "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
+          "notNull": true
         },
         "link": {
           "name": "link",
@@ -237,6 +256,12 @@
           "notNull": true,
           "default": "''"
         },
+        "sidik": {
+          "name": "sidik",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "pertama": {
           "name": "pertama",
           "type": "date",
@@ -250,18 +275,141 @@
           "notNull": true
         }
       },
+      "indexes": {
+        "lowongan_terakhir_index": {
+          "name": "lowongan_terakhir_index",
+          "columns": [
+            {
+              "expression": "terakhir",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.pengguna": {
+      "name": "pengguna",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "nama": {
+          "name": "nama",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "google_sub": {
+          "name": "google_sub",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kriteria": {
+          "name": "kriteria",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dibuat": {
+          "name": "dibuat",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "lowongan_link_unique": {
-          "name": "lowongan_link_unique",
+        "pengguna_google_sub_unique": {
+          "name": "pengguna_google_sub_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "link"
+            "google_sub"
           ]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.sesi": {
+      "name": "sesi",
+      "schema": "",
+      "columns": {
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "pengguna_id": {
+          "name": "pengguna_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dipakai": {
+          "name": "dipakai",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "sesi_pengguna_index": {
+          "name": "sesi_pengguna_index",
+          "columns": [
+            {
+              "expression": "pengguna_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sesi_pengguna_id_pengguna_id_fk": {
+          "name": "sesi_pengguna_id_pengguna_id_fk",
+          "tableFrom": "sesi",
+          "tableTo": "pengguna",
+          "columnsFrom": [
+            "pengguna_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

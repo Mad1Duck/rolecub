@@ -24,6 +24,8 @@ export class Ai {
   private gagal: StatusAi["gagal"] = [];
   private membaca?: Promise<{ teks: string }>;
   private klien?: Anthropic;
+  private ditutup = false;
+  private bekerja = new Set<Promise<void>>();
 
   constructor(private db: Db, private brankas: Brankas, private siarkan: (status: StatusAi) => void) {}
 
@@ -49,6 +51,13 @@ export class Ai {
     const status = this.status();
     this.siarkan(status);
     return status;
+  }
+
+  /** Akun berganti: yang masih menunggu dibatalkan. Selesai sesudah yang sedang dikerjakan (dan dibayar) tersimpan, tanpa siaran. */
+  async tutup() {
+    this.antre = [];
+    this.ditutup = true;
+    await Promise.allSettled([...this.bekerja, this.membaca]);
   }
 
   // ---- key ----
@@ -142,9 +151,9 @@ export class Ai {
         throw new Error(pesan);
       } finally {
         this.membaca = undefined;
-        this.kabari();
+        if (!this.ditutup) this.kabari();
         // yang baru diunggah selagi yang lama dibaca
-        if (this.cv() && this.cv()!.versi !== cv.versi) this.bacaSekarang();
+        if (!this.ditutup && this.cv() && this.cv()!.versi !== cv.versi) this.bacaSekarang();
       }
     })();
     this.membaca = kerja;
@@ -189,13 +198,16 @@ export class Ai {
     while (this.jalan.length < PARALEL && this.antre.length) {
       const tugas = this.antre.shift()!;
       this.jalan.push(tugas);
-      void this.kerjakan(tugas)
+      const kerja = this.kerjakan(tugas)
         .catch((error) => void this.gagal.push({ ...tugas, pesan: pesanGalat(error) }))
         .finally(() => {
+          this.bekerja.delete(kerja);
           this.jalan = this.jalan.filter((t) => t !== tugas);
+          if (this.ditutup) return;
           this.lanjut();
           this.kabari();
         });
+      this.bekerja.add(kerja);
     }
   }
 

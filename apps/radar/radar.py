@@ -2,7 +2,9 @@
 
 python radar.py            lengkapi daftar papan sambil mengambil lowongan, lalu tampilkan hasil
 python radar.py --lokal    saring ulang data tersimpan, tanpa internet (setelah mengubah loker.toml)
-python radar.py --json --hari 2026-12-30    dipakai pekerja: tiap baris keluaran satu JSON (kemajuan, hasil, selesai)
+python radar.py --json --hari 2026-12-30    dipakai pekerja: tiap baris keluaran satu JSON (kemajuan, hasil, akhir, selesai)
+
+--json mengirim semua lowongan remote yang masih baru, karena tiap pengguna punya kriterianya sendiri; server yang menyaring.
 
 Semua kriteria ada di loker.toml. Hasil: data/loker.db, dan data/hasil.csv bila tanpa --json.
 Bisa dihentikan kapan saja; pemanggilan berikutnya dengan hari yang sama melanjutkan yang belum.
@@ -36,6 +38,7 @@ API = {"greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs?content
        "ashby": "https://api.ashbyhq.com/posting-api/job-board/{}"}
 BENTUK = {"full-time", "part-time", "kontrak", "magang"}
 UMUM = {"sumber": list, "jumlah_papan": int, "benih": int, "abaikan_perusahaan": list}
+UMUR_MAKS = 60   # hari; sama dengan batas umur di packages/core/src/kriteria.ts
 CARI = {"nama": str, "judul": list, "judul_dikecualikan": list, "bentuk": list, "menerima": list, "umur_maksimal_hari": int}
 
 
@@ -226,10 +229,18 @@ def baris_hasil(atur, lowongan, hari):
     return hasil
 
 
+def baris_remote(atur, lowongan, hari):
+    """Semua yang remote dan masih baru, tanpa melihat kriteria."""
+    batas = (dt.date.fromisoformat(hari) - dt.timedelta(days=UMUR_MAKS)).isoformat()
+    return [{"perusahaan": b["papan"], **{k: b[k] for k in ("sistem", "judul", "lokasi", "bentuk", "posting", "tenggat", "pertama", "terakhir", "link", "isi")}}
+            for b in lowongan if b["remote"] and b["posting"] >= batas and b["link"].startswith(("https://", "http://"))]
+
+
 class Pengambil:
-    def __init__(self, db, atur, hari, lapor):
+    def __init__(self, db, atur, hari, lapor, pilih=baris_hasil):
         """`lapor` menerima satu dict: {"kemajuan": teks} atau {"hasil": [baris]}."""
         self.db, self.atur, self.u, self.hari, self.lapor = db, atur, atur["umum"], hari, lapor
+        self.pilih = pilih
         db.row_factory = sqlite3.Row
         self.sudah = {(r["sistem"], r["papan"]): r["jumlah"] for r in db.execute("SELECT * FROM papan WHERE hari=? AND status IN ('ok','404')", (hari,))}
         self.beruntun_gagal = 0
@@ -250,7 +261,7 @@ class Pengambil:
         if self.beruntun_gagal == 3:
             raise SystemExit("Perusahaan tidak bisa dihubungi. Periksa internet.")
         baru = [dict(r) for s, p, status, _ in jawaban if status == "ok" for r in self.db.execute("SELECT * FROM lowongan WHERE sistem=? AND papan=? AND terakhir=?", (s, p, self.hari))]
-        if hasil := baris_hasil(self.atur, baru, self.hari):
+        if hasil := self.pilih(self.atur, baru, self.hari):
             self.lapor({"hasil": hasil})
 
     def cicil(self, selesai, total):
@@ -333,7 +344,7 @@ def main():
 
     db.row_factory = sqlite3.Row
     if not a.lokal:
-        for g in Pengambil(db, atur, hari, lapor).jalan():
+        for g in Pengambil(db, atur, hari, lapor, baris_remote if a.json else baris_hasil).jalan():
             print("Halaman indeks belum lengkap:", g, file=sys.stderr)
     else:
         hari = db.execute("SELECT max(hari) FROM papan").fetchone()[0]
@@ -341,10 +352,13 @@ def main():
             raise SystemExit("Belum ada data. Jalankan tanpa --lokal dulu.")
     # hanya papan dan lowongan yang terlihat pada pengambilan ini
     semua = [dict(r) for r in db.execute("SELECT * FROM lowongan WHERE terakhir=?", (hari,))]
-    hasil = baris_hasil(atur, semua, hari)
     if a.json:
-        lapor({"selesai": {"hari": hari, "hasil": hasil}})
+        # dikirim sekali lagi seluruhnya: yang belum sempat disimpan sebelum terputus ikut masuk
+        for i in range(0, len(hasil := baris_remote(atur, semua, hari)), 200):
+            lapor({"akhir": hasil[i:i + 200]})
+        lapor({"selesai": {"hari": hari}})
         return
+    hasil = baris_hasil(atur, semua, hari)
     status = Counter(r["status"] for r in db.execute("SELECT status FROM papan WHERE hari=?", (hari,)))
     isi = db.execute("SELECT count(*) FROM papan WHERE hari=? AND jumlah>0", (hari,)).fetchone()[0]
     print(f"Diambil {hari}: {isi} papan berisi {len(semua)} lowongan. Status papan: {dict(status)}")

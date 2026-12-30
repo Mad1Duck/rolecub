@@ -1,23 +1,26 @@
 /** Butuh Redis dan Postgres yang sudah dimigrasi: `bun run infra:up && bun run db:migrate`. Data yang ada tidak diubah. */
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { hariIni } from "@loker/core";
-import { eq, inArray, TransactionRollbackError } from "drizzle-orm";
+import type { Kriteria } from "@loker/core/kriteria";
+import { eq, inArray, like, TransactionRollbackError } from "drizzle-orm";
 import { Queue } from "bullmq";
 import { websocket } from "hono/bun";
 import { container } from "hono-forge";
 import { createApp } from "../src/app";
 import { env } from "../src/env";
 import { db } from "../src/infra/database/client";
-import { hasil, lamaran, lowongan } from "../src/infra/database/schema";
-import { type Baris, gantiHasil, keluaranSchema, tambahHasil } from "../src/infra/radar";
+import { kodeMasuk, lamaran, lowongan, pengguna, sesi } from "../src/infra/database/schema";
+import { type Baris, keluaranSchema, selesaikan, simpanLowongan } from "../src/infra/radar";
 import { RadarPekerja } from "../src/modules/radar/radar.pekerja";
+import { RadarService } from "../src/modules/radar/radar.service";
+import { kode, sidik } from "../src/shared/kode";
 
-// antrean sendiri dan program tiruan yang selalu gagal, jadi hasil asli di database tidak tersentuh
-env.RADAR_OTOMATIS = false;
-env.RADAR_ANTREAN = `uji-${crypto.randomUUID()}`;
+// antrean sendiri dan program tiruan yang selalu gagal, jadi lowongan asli di database tidak tersentuh
+Object.assign(env, { NODE_ENV: "test", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", RADAR_OTOMATIS: false, RADAR_ANTREAN: `uji-${crypto.randomUUID()}` });
 env.RADAR_DIR = mkdtempSync(path.join(tmpdir(), "radar-"));
 writeFileSync(
   path.join(env.RADAR_DIR, "radar.py"),
@@ -30,31 +33,55 @@ container.resolve(RadarPekerja);
 const app = await createApp();
 const server = Bun.serve({ port: 0, fetch: app.fetch, websocket });
 const tanda = `uji-${crypto.randomUUID()}`;
-const dasar = { sistem: "ashby", perusahaan: tanda, lokasi: "Remote, Global", posting: "2026-12-20", pertama: "2026-12-20", terakhir: "2026-12-30" };
-let id: string[] = [];
+const hari = hariIni();
+const sha = (teks: string) => createHash("sha256").update(teks).digest("hex");
+const link = (nomor: number) => `https://a.test/${tanda}/${nomor}`;
+const id = [1, 2, 3].map((n) => kode(link(n)));
 
-async function panggil(alamat: string, method = "GET", body?: unknown, headers: Record<string, string> = {}) {
-  const res = await app.request(alamat, { method, headers: { ...(body ? { "content-type": "application/json" } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined });
+const baris = (nomor: number, ubah: Partial<Baris> = {}) =>
+  (keluaranSchema.parse({ hasil: [{ sistem: "ashby", perusahaan: tanda, judul: `Judul ${nomor}`, lokasi: "Remote, Global", bentuk: "", posting: hari, tenggat: "", pertama: hari, terakhir: hari, link: link(nomor), isi: `Isi ${nomor}`, ...ubah }] }) as { hasil: Baris[] }).hasil[0]!;
+const kriteria = (judul: string, ubah: Partial<Kriteria> = {}): Kriteria => ({
+  pencarian: [{ nama: "utama", judul: [judul], judul_dikecualikan: [], bentuk: ["full-time"], menerima: ["global"], umur_maksimal_hari: 30 }],
+  abaikan_perusahaan: [],
+  ...ubah,
+});
+
+let alamatIp = 0;
+/** Tiap panggilan memakai alamat lain, supaya tidak kena pembatas permintaan. */
+const minta = (alamat: string, init: RequestInit = {}) => app.request(alamat, { ...init, headers: { host: "localhost", "x-forwarded-for": `10.0.${alamatIp >> 8}.${alamatIp++ & 255}`, ...(init.headers as object) } });
+async function panggil(alamat: string, method = "GET", { body, token, headers }: { body?: unknown; token?: string; headers?: Record<string, string> } = {}) {
+  const res = await minta(alamat, { method, headers: { ...(body ? { "content-type": "application/json" } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined });
   const teks = await res.text();
   return { status: res.status, data: (teks ? JSON.parse(teks) : null) as any };
 }
+const kuki = (res: Response, nama: string) => res.headers.getSetCookie().find((k) => k.startsWith(`${nama}=`))?.split(";")[0];
 
+/** Dari /masuk sampai halaman login uji dikirim. */
+async function lewatUji(nama: string, tujuan = "") {
+  const mulai = await minta(`/v1/akun/masuk${tujuan}`);
+  expect(mulai.headers.get("location")).toBe("/api/v1/akun/uji");
+  return minta("/v1/akun/uji", { method: "POST", headers: { cookie: kuki(mulai, "loker_masuk")!, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ nama: `${tanda} ${nama}` }).toString() });
+}
+async function masuk(nama: string) {
+  return kuki(await lewatUji(nama), "loker_sesi")!.split("=")[1]!;
+}
+
+let ana = "";
+let budi = "";
 beforeAll(async () => {
-  const baris = await db.insert(lowongan).values([
-    { ...dasar, link: `https://a.test/${tanda}/1`, judul: "Product Designer 100%" },
-    { ...dasar, link: `https://a.test/${tanda}/2`, judul: "Backend Engineer" },
-    { ...dasar, link: `https://a.test/${tanda}/3`, judul: "Sudah tidak tersaring" },
-  ]).returning({ id: lowongan.id });
-  id = baris.map((b) => b.id);
-  await db.insert(hasil).values([
-    { lowonganId: id[0]!, pencarian: `${tanda}`.slice(0, 30), status: "cocok" },
-    { lowonganId: id[1]!, pencarian: "engineer", status: "cek" },
-  ]);
+  await simpanLowongan(db, [baris(1, { judul: "Product Designer" }), baris(2, { judul: "Backend Engineer", lokasi: "Remote" }), baris(3, { judul: "Backend Engineer", lokasi: "Remote, US" })]);
+  [ana, budi] = [await masuk("Ana"), await masuk("Budi")];
+});
+
+const fetchAsli = globalThis.fetch;
+afterEach(() => {
+  globalThis.fetch = fetchAsli;
+  Object.assign(env, { NODE_ENV: "test", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "" });
 });
 
 afterAll(async () => {
-  await db.delete(lamaran).where(inArray(lamaran.lowonganId, id));
-  await db.delete(lowongan).where(inArray(lowongan.id, id));
+  await db.delete(pengguna).where(like(pengguna.googleSub, `%${tanda}%`));
+  await db.delete(lowongan).where(eq(lowongan.perusahaan, tanda));
   server.stop(true);
   await container.shutdown();
   const antrean = new Queue(env.RADAR_ANTREAN, { connection: { url: env.REDIS_URL } });
@@ -63,63 +90,178 @@ afterAll(async () => {
   rmSync(env.RADAR_DIR, { recursive: true, force: true });
 });
 
-test("daftar disaring menurut pencarian, status, dan kata", async () => {
-  const judul = async (q: string) => (await panggil(`/v1/lowongan?cari=${tanda}${q}`)).data.map((b: any) => b.judul).sort();
-  expect(await judul("")).toEqual(["Backend Engineer", "Product Designer 100%"]);
-  expect(await judul("&status=cek")).toEqual(["Backend Engineer"]);
-  expect(await judul(`&pencarian=${tanda.slice(0, 30)}`)).toEqual(["Product Designer 100%"]);
-  // % dan _ dicari apa adanya, bukan sebagai pola
-  expect((await panggil(`/v1/lowongan?cari=${encodeURIComponent("Designer 100%")}`)).data.some((b: any) => b.id === id[0])).toBe(true);
-  expect((await panggil(`/v1/lowongan?cari=${encodeURIComponent("Backend_Engineer")}`)).data.some((b: any) => b.id === id[1])).toBe(false);
-  expect((await panggil("/v1/lowongan?status=ngawur")).status).toBe(400);
+test("tanpa login semua data ditolak", async () => {
+  for (const [method, alamat] of [["GET", "/akun/saya"], ["DELETE", "/akun/saya"], ["DELETE", "/akun/sesi"], ["GET", "/kriteria"], ["PUT", "/kriteria"], ["GET", "/lowongan"], ["POST", "/lowongan/isi"], ["GET", `/lowongan/${id[0]}`], ["PUT", `/lamaran/${id[0]}`], ["DELETE", `/lamaran/${id[0]}`]])
+    expect([alamat, (await panggil(`/v1${alamat}`, method, { token: "ngawur" })).status]).toEqual([alamat, 401]);
 });
 
-test("lamaran disimpan, diubah, dan dihapus", async () => {
+test("masuk lewat web: nama yang sama akun yang sama, keluar mematikan sesinya", async () => {
+  const lagi = await masuk("Ana");
+  const saya = (token: string) => panggil("/v1/akun/saya", "GET", { headers: { cookie: `loker_sesi=${token}` } });
+  const { data } = await saya(ana);
+  expect(data.nama).toBe(`${tanda} Ana`);
+  expect((await saya(lagi)).data).toEqual(data);
+  expect((await saya(budi)).data.id).not.toBe(data.id);
+  await panggil("/v1/akun/sesi", "DELETE", { token: lagi });
+  expect((await saya(lagi)).status).toBe(401);
+  expect((await saya(ana)).status).toBe(200);
+  // token aslinya tidak pernah disimpan
+  expect(await db.$count(sesi, eq(sesi.tokenHash, ana))).toBe(0);
+});
+
+test("sesi yang lama tidak dipakai berakhir", async () => {
+  const token = await masuk("Lama");
+  await db.update(sesi).set({ dipakai: new Date(Date.now() - 91 * 86_400_000) }).where(eq(sesi.tokenHash, sha(token)));
+  expect((await panggil("/v1/akun/saya", "GET", { token })).status).toBe(401);
+});
+
+test("masuk dari aplikasi desktop: kode sekali pakai dan hanya untuk yang memegang rahasianya", async () => {
+  const minta1 = async () => {
+    const tujuan = new URL((await lewatUji("Ana", `?port=45678&tantangan=${sha("rahasia")}`)).headers.get("location")!);
+    expect(tujuan.origin).toBe("http://127.0.0.1:45678");
+    return tujuan.searchParams.get("kode")!;
+  };
+  const tukar = (kode: string, rahasia: string) => panggil("/v1/akun/tukar", "POST", { body: { kode, rahasia } });
+  const kode1 = await minta1();
+  const { data } = await tukar(kode1, "rahasia");
+  expect(data.akun.nama).toBe(`${tanda} Ana`);
+  expect((await panggil("/v1/akun/saya", "GET", { token: data.token })).data).toEqual(data.akun);
+  expect((await tukar(kode1, "rahasia")).status).toBe(400);
+
+  const kode2 = await minta1();
+  expect((await tukar(kode2, "salah")).status).toBe(400);
+  expect((await tukar(kode2, "rahasia")).status).toBe(400);
+
+  const kode3 = await minta1();
+  await db.update(kodeMasuk).set({ dibuat: new Date(Date.now() - 3 * 60_000) }).where(eq(kodeMasuk.kodeHash, sha(kode3)));
+  expect((await tukar(kode3, "rahasia")).status).toBe(400);
+
+  expect((await minta("/v1/akun/masuk?port=45678")).status).toBe(400);
+  expect((await minta(`/v1/akun/masuk?port=80&tantangan=${sha("x")}`)).status).toBe(400);
+});
+
+test("masuk dengan Google: state dan penerima tokennya diperiksa", async () => {
+  Object.assign(env, { NODE_ENV: "production", GOOGLE_CLIENT_ID: "klien", GOOGLE_CLIENT_SECRET: "sandi" });
+  let klaim: object = {};
+  const kiriman: URLSearchParams[] = [];
+  globalThis.fetch = (async (_: unknown, init: RequestInit) => {
+    kiriman.push(init.body as URLSearchParams);
+    return Response.json({ id_token: `x.${Buffer.from(JSON.stringify(klaim)).toString("base64url")}.x` });
+  }) as unknown as typeof fetch;
+  const coba = async (ubah: object = {}, state?: string) => {
+    klaim = { iss: "https://accounts.google.com", aud: "klien", exp: Date.now() / 1000 + 60, sub: `google-${tanda}`, name: "Citra", ...ubah };
+    const mulai = await minta("/v1/akun/masuk", { headers: { "x-forwarded-proto": "https", host: "loker.test" } });
+    const google = new URL(mulai.headers.get("location")!);
+    expect(google.host).toBe("accounts.google.com");
+    expect(google.searchParams.get("redirect_uri")).toBe("https://loker.test/api/v1/akun/google/callback");
+    expect(mulai.headers.getSetCookie()[0]).toContain("Secure");
+    return minta(`/v1/akun/google/callback?code=abc&state=${state ?? google.searchParams.get("state")}`, { headers: { cookie: kuki(mulai, "loker_masuk")!, "x-forwarded-proto": "https", host: "loker.test" } });
+  };
+  const berhasil = await coba();
+  expect(berhasil.headers.get("location")).toBe("/");
+  expect(kiriman[0]!.get("redirect_uri")).toBe("https://loker.test/api/v1/akun/google/callback");
+  expect((await panggil("/v1/akun/saya", "GET", { headers: { cookie: kuki(berhasil, "loker_sesi")! } })).data.nama).toBe("Citra");
+
+  expect((await coba({}, "state-orang-lain")).headers.get("location")).toBe("/?masuk=gagal");
+  expect(kiriman).toHaveLength(1);
+  for (const salah of [{ aud: "aplikasi-lain" }, { iss: "https://jahat.test" }, { exp: 1 }]) {
+    const res = await coba(salah);
+    expect(res.headers.get("location")).toBe("/?masuk=gagal");
+    expect(kuki(res, "loker_sesi")).toBeUndefined();
+  }
+});
+
+test("login uji tidak ada di production", async () => {
+  env.NODE_ENV = "production";
+  expect((await minta("/v1/akun/masuk")).status).toBe(503);
+  expect((await minta("/v1/akun/uji")).status).toBe(404);
+  expect((await minta("/v1/akun/uji", { method: "POST", body: new URLSearchParams({ nama: "x" }) })).status).toBe(404);
+});
+
+test("lowongan mengikuti kriteria masing-masing pengguna", async () => {
+  const daftar = async (token: string) => (await panggil("/v1/lowongan", "GET", { token })).data.filter((b: any) => b.perusahaan === tanda);
+  expect((await panggil("/v1/kriteria", "GET", { token: ana })).data).toEqual({ kriteria: null });
+  expect(await daftar(ana)).toEqual([]);
+
+  await panggil("/v1/kriteria", "PUT", { token: ana, body: kriteria("product designer") });
+  expect((await panggil("/v1/kriteria", "PUT", { token: budi, body: kriteria("backend") })).status).toBe(200);
+  const [milikAna, ...sisa] = await daftar(ana);
+  expect(sisa).toEqual([]);
+  expect(milikAna).toMatchObject({ id: id[0], hasil: [{ pencarian: "utama", status: "cocok" }], lamaran: null, sidik: sidik("Isi 1") });
+  expect(milikAna.isi).toBeUndefined();
+  // "Remote" saja perlu dicek, "Remote, US" gugur
+  expect((await daftar(budi)).map((b: any) => [b.id, b.hasil[0].status])).toEqual([[id[1], "cek"]]);
+
+  await panggil("/v1/kriteria", "PUT", { token: budi, body: kriteria("backend", { abaikan_perusahaan: [tanda.toUpperCase()] }) });
+  expect(await daftar(budi)).toEqual([]);
+
+  const { data } = await panggil("/v1/lowongan/isi", "POST", { token: ana, body: { id: [id[0], id[2], "tidak-ada"] } });
+  expect(data.map((b: any) => b.isi).sort()).toEqual(["Isi 1", "Isi 3"]);
+  expect((await panggil(`/v1/lowongan/${id[1]}`, "GET", { token: ana })).data).toMatchObject({ isi: "Isi 2", hasil: [] });
+
+  for (const salah of [{ pencarian: [] }, kriteria("x", { pencarian: [...kriteria("a").pencarian, ...kriteria("b").pencarian] })]) expect((await panggil("/v1/kriteria", "PUT", { token: ana, body: salah })).status).toBe(400);
+});
+
+test("lamaran hanya terlihat dan berubah untuk pemiliknya", async () => {
   const alamat = `/v1/lamaran/${id[2]}`;
-  const { data } = await panggil(alamat, "PUT", { tahap: "dilamar", catatan: "lewat web" });
-  expect(data).toMatchObject({ tahap: "dilamar", catatan: "lewat web" });
-  expect(data.dilamarPada).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-  expect((await panggil(alamat, "PUT", { tahap: "interview" })).data.dilamarPada).toBe(data.dilamarPada);
+  const { data } = await panggil(alamat, "PUT", { token: ana, body: { tahap: "dilamar", catatan: "lewat web" } });
+  expect(data).toEqual({ tahap: "dilamar", catatan: "lewat web", dilamarPada: hari });
+  await panggil(alamat, "PUT", { token: budi, body: { tahap: "disimpan" } });
+  // tanggal dari laptop hanya dipakai kalau server belum punya
+  expect((await panggil(alamat, "PUT", { token: ana, body: { tahap: "dilamar", catatan: "lewat web", dilamarPada: "2026-01-02" } })).data).toEqual(data);
+  expect((await panggil(`/v1/lamaran/${id[1]}`, "PUT", { token: ana, body: { tahap: "interview", dilamarPada: "2026-01-02" } })).data.dilamarPada).toBe("2026-01-02");
+  await panggil(`/v1/lamaran/${id[1]}`, "DELETE", { token: ana });
+  const lihat = async (token: string) => (await panggil(`/v1/lowongan/${id[2]}`, "GET", { token })).data.lamaran;
+  expect(await lihat(ana)).toEqual(data);
+  expect(await lihat(budi)).toEqual({ tahap: "disimpan", catatan: "", dilamarPada: null });
 
-  // yang dilamar tetap terlihat walau sudah hilang dari hasil saringan
-  const dilacak = (await panggil(`/v1/lowongan?lingkup=lamaran&cari=${tanda}`)).data;
-  expect(dilacak).toHaveLength(1);
-  expect((await panggil(`/v1/lowongan?lingkup=semua&cari=${tanda}`)).data).toHaveLength(3);
-  expect(dilacak[0]).toMatchObject({ id: id[2], hasil: [], lamaran: { tahap: "interview" } });
-
-  expect((await panggil(alamat, "DELETE")).status).toBeLessThan(300);
-  expect((await panggil(`/v1/lowongan/${id[2]}`)).data.lamaran).toBeNull();
+  // yang dilacak tetap ada di daftar walau tidak cocok dengan kriteria
+  expect((await panggil("/v1/lowongan", "GET", { token: ana })).data.find((b: any) => b.id === id[2])).toMatchObject({ hasil: [], lamaran: { tahap: "dilamar" } });
+  await panggil(alamat, "DELETE", { token: budi });
+  expect(await lihat(budi)).toBeNull();
+  expect(await lihat(ana)).toEqual(data);
 });
 
 test("permintaan yang salah ditolak", async () => {
-  expect((await panggil(`/v1/lamaran/${id[0]}`, "PUT", { tahap: "ngawur" })).status).toBe(400);
-  expect((await panggil(`/v1/lamaran/${crypto.randomUUID()}`, "PUT", { tahap: "dilamar" })).status).toBe(404);
-  expect((await panggil(`/v1/lowongan/${crypto.randomUUID()}`)).status).toBe(404);
-  expect((await panggil(`/v1/lamaran/${id[0]}`, "PUT", { tahap: "dilamar" }, { origin: "https://jahat.test", host: "localhost" })).status).toBe(403);
+  expect((await panggil(`/v1/lamaran/${id[0]}`, "PUT", { token: ana, body: { tahap: "ngawur" } })).status).toBe(400);
+  expect((await panggil("/v1/lamaran/tidak-ada", "PUT", { token: ana, body: { tahap: "dilamar" } })).status).toBe(404);
+  expect((await panggil("/v1/lowongan/tidak-ada", "GET", { token: ana })).status).toBe(404);
+  for (const origin of ["https://jahat.test", "null"]) expect((await panggil(`/v1/lamaran/${id[0]}`, "PUT", { headers: { cookie: `loker_sesi=${ana}`, origin }, body: { tahap: "dilamar" } })).status).toBe(403);
 });
 
-test("hasil ditambah bertahap, diganti di akhir, dan lamaran dipertahankan", async () => {
-  const baris = (nomor: number, pencarian: string) =>
-    keluaranSchema.parse({ hasil: [{ pencarian, status: "cocok", sistem: "ashby", perusahaan: "x", judul: `Baru ${nomor}`, lokasi: "Global", bentuk: "", posting: "2026-12-21", tenggat: "", pertama: "2026-12-21", terakhir: "2026-12-30", link: `https://a.test/${tanda}/${nomor}`, isi: "Isi" }] }) as { hasil: Baris[] };
-  // dibatalkan di akhir, supaya hasil asli di database tidak terganti
+test("percobaan masuk dibatasi per alamat", async () => {
+  const status: number[] = [];
+  for (let i = 0; i < 31; i++) status.push((await app.request("/v1/akun/masuk", { headers: { "x-forwarded-for": "10.9.9.9" } })).status);
+  expect(status.slice(0, 30).every((s) => s === 302)).toBe(true);
+  expect(status[30]).toBe(429);
+});
+
+test("hapus akun ikut menghapus sesi dan lamarannya, bukan lowongannya", async () => {
+  const token = await masuk("Dewi");
+  const { data } = await panggil("/v1/akun/saya", "GET", { token });
+  await panggil(`/v1/lamaran/${id[0]}`, "PUT", { token, body: { tahap: "disimpan" } });
+  expect((await panggil("/v1/akun/saya", "DELETE", { token })).status).toBeLessThan(300);
+  expect((await panggil("/v1/akun/saya", "GET", { token })).status).toBe(401);
+  expect(await db.$count(sesi, eq(sesi.penggunaId, data.id))).toBe(0);
+  expect(await db.$count(lamaran, eq(lamaran.penggunaId, data.id))).toBe(0);
+  expect(await db.$count(lowongan, eq(lowongan.id, id[0]!))).toBe(1);
+});
+
+test("pengambilan memperbarui lowongan dan membersihkan yang lama, kecuali yang dilacak", async () => {
+  // dibatalkan di akhir, supaya data asli di database tidak ikut terhapus
   const uji = db.transaction(async (tx) => {
-    const milik = async () => (await tx.select().from(hasil).where(inArray(hasil.lowonganId, id))).map((h) => `${id.indexOf(h.lowonganId)} ${h.pencarian}`).sort();
-    const awal = await milik();
-    await tx.insert(lamaran).values({ lowonganId: id[1]!, tahap: "disimpan" });
+    const semua = async () => (await tx.select().from(lowongan).where(inArray(lowongan.id, id))).sort((a, b) => id.indexOf(a.id) - id.indexOf(b.id));
+    await simpanLowongan(tx, [baris(1, { judul: "Lama" }), baris(1, { judul: "Baru", isi: "Isi baru\0", pertama: "2030-01-01" })]);
+    expect((await semua())[0]).toMatchObject({ judul: "Baru", isi: "Isi baru", sidik: sidik("Isi baru"), pertama: hari, bentuk: null, tenggat: null });
 
-    await tambahHasil(tx, [...baris(1, "uiux").hasil, ...baris(1, "engineer").hasil]);
-    await tambahHasil(tx, baris(1, "uiux").hasil);
-    expect(await milik()).toEqual([...awal, "0 engineer", "0 uiux"].sort());
-    expect((await tx.select().from(lowongan).where(eq(lowongan.id, id[0]!)))[0]).toMatchObject({ judul: "Baru 1", bentuk: null, tenggat: null });
-
-    await gantiHasil(tx, { hari: "2026-12-30", hasil: baris(1, "uiux").hasil });
-    expect(await tx.$count(hasil)).toBe(1);
-    expect(await milik()).toEqual(["0 uiux"]);
-    expect(await tx.$count(lamaran, eq(lamaran.lowonganId, id[1]!))).toBe(1);
+    await tx.update(lowongan).set({ terakhir: "2020-01-01" }).where(inArray(lowongan.id, [id[1]!, id[2]!]));
+    await selesaikan(tx, hari);
+    // nomor 3 dilacak Ana
+    expect((await semua()).map((b) => b.id)).toEqual([id[0]!, id[2]!]);
     tx.rollback();
   });
   await expect(uji).rejects.toBeInstanceOf(TransactionRollbackError);
-  expect(() => keluaranSchema.parse({ hasil: [{ ...baris(1, "x").hasil[0], link: "javascript:alert(1)" }] })).toThrow();
+  expect(() => baris(1, { link: "javascript:alert(1)" })).toThrow();
 });
 
 test("browser yang menyambung dan putus beruntun tidak mematikan server", async () => {
@@ -132,7 +274,8 @@ test("browser yang menyambung dan putus beruntun tidak mematikan server", async 
   expect((await panggil("/v1/radar")).status).toBe(200);
 });
 
-test("antrean: kemajuan disiarkan, klik ganda ditolak, yang gagal dijadwalkan ulang dan bisa dimajukan", async () => {
+test("antrean: kemajuan disiarkan, mulai ganda ditolak, yang gagal dijadwalkan ulang dan bisa dimajukan", async () => {
+  const radar = container.resolve(RadarService);
   const siaran: any[] = [];
   const ws = new WebSocket(`ws://localhost:${server.port}/v1/radar/ws`);
   ws.onmessage = (pesan) => siaran.push(JSON.parse(String(pesan.data)).data);
@@ -146,9 +289,9 @@ test("antrean: kemajuan disiarkan, klik ganda ditolak, yang gagal dijadwalkan ul
     throw new Error(`Siaran tidak datang: ${JSON.stringify(siaran)}`);
   };
 
-  expect((await panggil("/v1/radar", "POST")).status).toBe(202);
-  await tunggu((s) => s.kemajuan === `hari ${hariIni()}`);
-  expect((await panggil("/v1/radar", "POST")).status).toBe(409);
+  await radar.mulai();
+  await tunggu((s) => s.kemajuan === `hari ${hari}`);
+  await expect(radar.mulai()).rejects.toThrow("sedang berjalan");
   const gagal = await tunggu((s) => !s.berjalan && s.gagal);
   expect(gagal.gagal).toBe("internet mati");
   const jeda = Date.parse(gagal.cobaLagi) - Date.now();
@@ -156,7 +299,9 @@ test("antrean: kemajuan disiarkan, klik ganda ditolak, yang gagal dijadwalkan ul
   expect(jeda).toBeLessThan(61 * 60_000);
 
   siaran.length = 0;
-  expect((await panggil("/v1/radar", "POST")).status).toBe(202);
-  await tunggu((s) => s.kemajuan === `hari ${hariIni()}`);
+  await radar.mulai();
+  await tunggu((s) => s.kemajuan === `hari ${hari}`);
   ws.close();
+  // dari luar tidak bisa dimulai
+  expect((await panggil("/v1/radar", "POST")).status).toBe(404);
 });

@@ -125,9 +125,11 @@ export function Detail({ baris, simpan, ai, onAi, onCv, onTutup }: Masukan) {
             Buka lowongan <ExternalLink />
           </a>
         </Button>
-        <Button variant="outline" disabled={!ai || draf.menyusun} onClick={draf.susun}>
-          {draf.menyusun ? "Menyusun" : "Siapkan lamaran"}
-        </Button>
+        {desktop && (
+          <Button variant="outline" disabled={!ai || draf.menyusun} onClick={draf.susun}>
+            {draf.menyusun ? "Menyusun" : "Siapkan lamaran"}
+          </Button>
+        )}
         <select aria-label="Tahap lamaran" className={cn(isian, "h-10 lg:h-9")} value={lamaran?.tahap ?? ""} onChange={(e) => ubahTahap(e.target.value as Tahap | "")}>
           <option value="">Belum disimpan</option>
           {TAHAP.map((t) => (
@@ -157,7 +159,7 @@ export function Detail({ baris, simpan, ai, onAi, onCv, onTutup }: Masukan) {
       {draf.gagal && <p role="alert" className="text-danger">{draf.gagal}</p>}
       {baris.kecocokan && <RincianNilai nilai={baris.kecocokan} />}
       {/* dilepas selagi disusun ulang: suntingan terakhir tersimpan dulu, lalu yang baru dimuat */}
-      {!draf.menyusun && <BahanLamaran id={baris.id} />}
+      {desktop && !draf.menyusun && <BahanLamaran id={baris.id} />}
 
       <Catatan baris={baris} simpan={simpan} />
 

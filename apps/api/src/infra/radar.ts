@@ -1,71 +1,55 @@
 /** Bentuk keluaran `radar.py --json` dan cara menyimpannya ke Postgres. */
-import { linkAman, STATUS } from "@loker/core";
-import { eq, sql } from "drizzle-orm";
+import { linkAman } from "@loker/core";
+import { and, lt, notExists, sql, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Db, Tx } from "@app/config/tokens";
-import { hasil, impor, lamaran, lowongan } from "./database/schema";
+import { kode, sidik } from "@app/shared/kode";
+import { impor, lamaran, lowongan } from "./database/schema";
+
+/** Yang sudah selama ini tidak terlihat dan tidak dilacak siapa pun dihapus. */
+const SIMPAN_HARI = 30;
 
 const kosong = z.string().transform((v) => v || null);
+// Postgres menolak karakter nol di teks
+const teks = z.string().transform((v) => v.replaceAll("\0", ""));
 const barisSchema = z.object({
-  pencarian: z.string().min(1),
-  status: z.enum(STATUS),
   sistem: z.string(),
-  perusahaan: z.string(),
-  judul: z.string(),
-  lokasi: z.string(),
+  perusahaan: teks,
+  judul: teks,
+  lokasi: teks,
   bentuk: kosong,
   posting: z.iso.date(),
   tenggat: kosong.pipe(z.iso.date().nullable()),
   pertama: z.iso.date(),
   terakhir: z.iso.date(),
-  link: z.string().refine(linkAman),
-  isi: z.string(),
+  link: teks.refine(linkAman),
+  isi: teks,
 });
 export type Baris = z.infer<typeof barisSchema>;
 
-/** Satu baris keluaran radar.py. */
+/** Satu baris keluaran radar.py. `akhir` = semuanya sekali lagi, sebelum `selesai`. */
 export const keluaranSchema = z.union([
   z.object({ kemajuan: z.string() }),
   z.object({ hasil: z.array(barisSchema) }),
-  z.object({ selesai: z.object({ hari: z.iso.date(), hasil: z.array(barisSchema) }) }),
+  z.object({ akhir: z.array(barisSchema) }),
+  z.object({ selesai: z.object({ hari: z.iso.date() }) }),
 ]);
-export type Radar = { hari: string; hasil: Baris[] };
 
-async function masukkan(tx: Tx, baris: Baris[]) {
-  // data contoh dibuang begitu ada data asli
-  const contoh = tx.select({ id: lowongan.id }).from(lowongan).where(eq(lowongan.sistem, "contoh"));
-  await tx.delete(lamaran).where(sql`${lamaran.lowonganId} in ${contoh}`);
-  await tx.delete(lowongan).where(eq(lowongan.sistem, "contoh"));
+const DIPERBARUI = ["sistem", "perusahaan", "judul", "lokasi", "bentuk", "posting", "tenggat", "isi", "sidik", "terakhir"] as const;
 
-  // satu lowongan bisa cocok untuk beberapa pencarian
-  const unik = [...new Map(baris.map(({ pencarian: _, status: __, ...b }) => [b.link, b])).values()];
-  const id = new Map<string, string>();
-  for (let i = 0; i < unik.length; i += 500) {
-    const baru = await tx
+export async function simpanLowongan(db: Db | Tx, baris: Baris[]) {
+  const unik = [...new Map(baris.map((b) => [b.link, { ...b, id: kode(b.link), sidik: sidik(b.isi) }])).values()];
+  for (let i = 0; i < unik.length; i += 200)
+    await db
       .insert(lowongan)
-      .values(unik.slice(i, i + 500))
-      .onConflictDoUpdate({
-        target: lowongan.link,
-        set: Object.fromEntries((["sistem", "perusahaan", "judul", "lokasi", "bentuk", "posting", "tenggat", "isi", "pertama", "terakhir"] as const).map((k) => [k, sql.raw(`excluded.${k}`)])),
-      })
-      .returning({ id: lowongan.id, link: lowongan.link });
-    for (const b of baru) id.set(b.link, b.id);
-  }
-  for (let i = 0; i < baris.length; i += 500) {
-    await tx
-      .insert(hasil)
-      .values(baris.slice(i, i + 500).map((b) => ({ lowonganId: id.get(b.link)!, pencarian: b.pencarian, status: b.status })))
-      .onConflictDoUpdate({ target: [hasil.lowonganId, hasil.pencarian], set: { status: sql.raw("excluded.status") } });
-  }
+      .values(unik.slice(i, i + 200))
+      .onConflictDoUpdate({ target: lowongan.id, set: Object.fromEntries(DIPERBARUI.map((k) => [k, sql.raw(`excluded.${k}`)])) });
 }
 
-/** Selagi pengambilan berjalan: tambahkan yang baru, hasil lama dibiarkan. */
-export const tambahHasil = (db: Db | Tx, baris: Baris[]) => db.transaction((tx) => masukkan(tx, baris));
-
-/** Di akhir pengambilan: hasil lama diganti seluruhnya. Lamaran tidak diubah. */
-export const gantiHasil = (db: Db | Tx, radar: Radar) =>
+/** Mulai sekarang hanya lowongan yang terlihat sejak `hari` yang masih dianggap buka. */
+export const selesaikan = (db: Db | Tx, hari: string) =>
   db.transaction(async (tx) => {
-    await tx.delete(hasil);
-    await masukkan(tx, radar.hasil);
-    await tx.insert(impor).values({ hari: radar.hari });
+    await tx.insert(impor).values({ hari });
+    const dilacak = tx.select({ ada: sql`1` }).from(lamaran).where(eq(lamaran.lowonganId, lowongan.id));
+    await tx.delete(lowongan).where(and(lt(lowongan.terakhir, sql`${hari}::date - ${SIMPAN_HARI}::int`), notExists(dilacak)));
   });

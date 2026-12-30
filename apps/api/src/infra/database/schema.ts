@@ -1,78 +1,78 @@
-import { type Jawaban, STATUS, TAHAP } from "@loker/core";
-import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { TAHAP } from "@loker/core";
+import type { Kriteria } from "@loker/core/kriteria";
+import { date, index, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
-/** Lowongan yang pernah lolos saringan. Tidak dihapus saat impor, supaya lamarannya tetap punya rujukan. */
-export const lowongan = pgTable("lowongan", {
+const dibuat = timestamp("dibuat", { withTimezone: true }).notNull().defaultNow();
+
+/** CV, API key, penilaian, dan draf tidak ada di sini: semuanya tetap di laptop pengguna. */
+export const pengguna = pgTable("pengguna", {
   id: uuid("id").primaryKey().defaultRandom(),
-  link: text("link").notNull().unique(),
-  /** greenhouse, lever, lever-eu, ashby; "contoh" = data dari cli/seed.ts. */
-  sistem: text("sistem").notNull(),
-  perusahaan: text("perusahaan").notNull(),
-  judul: text("judul").notNull(),
-  lokasi: text("lokasi").notNull(),
-  /** Kosong = tidak disebut. */
-  bentuk: text("bentuk"),
-  posting: date("posting").notNull(),
-  tenggat: date("tenggat"),
-  isi: text("isi").notNull().default(""),
-  pertama: date("pertama").notNull(),
-  terakhir: date("terakhir").notNull(),
+  nama: text("nama").notNull(),
+  /** Id tetap akun Google ("sub"). */
+  googleSub: text("google_sub").notNull().unique(),
+  /** Kosong = belum diisi. */
+  kriteria: jsonb("kriteria").$type<Kriteria>(),
+  dibuat,
 });
 
-/** Hasil saringan radar.py yang terakhir diimpor; diganti seluruhnya tiap impor. */
-export const hasil = pgTable(
-  "hasil",
+/** Token hanya disimpan sidik jarinya. */
+export const sesi = pgTable(
+  "sesi",
   {
-    lowonganId: uuid("lowongan_id").notNull().references(() => lowongan.id, { onDelete: "cascade" }),
-    pencarian: text("pencarian").notNull(),
-    status: text("status", { enum: STATUS }).notNull(),
+    tokenHash: text("token_hash").primaryKey(),
+    penggunaId: uuid("pengguna_id").notNull().references(() => pengguna.id, { onDelete: "cascade" }),
+    /** Diperpanjang selama dipakai. */
+    dipakai: timestamp("dipakai", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [primaryKey({ columns: [table.lowonganId, table.pencarian] }), index("hasil_pencarian_index").on(table.pencarian, table.status)],
+  (table) => [index("sesi_pengguna_index").on(table.penggunaId)],
 );
 
-/** Isian pengguna sendiri; impor tidak pernah menyentuhnya. */
-export const lamaran = pgTable("lamaran", {
-  lowonganId: uuid("lowongan_id").primaryKey().references(() => lowongan.id),
-  tahap: text("tahap", { enum: TAHAP }).notNull(),
-  catatan: text("catatan").notNull().default(""),
-  dilamarPada: date("dilamar_pada"),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+/** Kode sekali pakai yang ditukar aplikasi desktop menjadi sesi. */
+export const kodeMasuk = pgTable("kode_masuk", {
+  kodeHash: text("kode_hash").primaryKey(),
+  penggunaId: uuid("pengguna_id").notNull().references(() => pengguna.id, { onDelete: "cascade" }),
+  /** sha256 dari rahasia yang hanya dipegang aplikasi yang meminta masuk. */
+  tantangan: text("tantangan").notNull(),
+  dibuat,
 });
 
-/** CV pengguna. Hanya satu baris; tes memakai ruang lain (AI_RUANG). */
-export const cv = pgTable("cv", {
-  ruang: text("ruang").primaryKey(),
-  nama: text("nama").notNull(),
-  /** PDF dalam base64, bentuk yang diminta Claude. */
-  berkas: text("berkas").notNull(),
-  /** Sidik jari berkasnya, untuk mengenali penilaian dari CV lama. */
-  versi: text("versi").notNull(),
-  /** Hal yang tidak ada di CV tetapi sering ditanyakan, misalnya kapan bisa mulai. */
-  fakta: text("fakta").notNull().default(""),
-  diunggah: timestamp("diunggah", { withTimezone: true }).notNull().defaultNow(),
-});
+/** Semua lowongan remote, dipakai bersama. Yang cocok untuk tiap pengguna dihitung saat diminta. */
+export const lowongan = pgTable(
+  "lowongan",
+  {
+    /** Dari link-nya (shared/kode.ts), sama dengan kode di aplikasi desktop. */
+    id: text("id").primaryKey(),
+    link: text("link").notNull(),
+    /** greenhouse, lever, lever-eu, ashby */
+    sistem: text("sistem").notNull(),
+    perusahaan: text("perusahaan").notNull(),
+    judul: text("judul").notNull(),
+    lokasi: text("lokasi").notNull(),
+    /** Kosong = tidak disebut. */
+    bentuk: text("bentuk"),
+    posting: date("posting").notNull(),
+    tenggat: date("tenggat"),
+    isi: text("isi").notNull().default(""),
+    /** md5 dari `isi`. */
+    sidik: text("sidik").notNull(),
+    pertama: date("pertama").notNull(),
+    terakhir: date("terakhir").notNull(),
+  },
+  (table) => [index("lowongan_terakhir_index").on(table.terakhir)],
+);
 
-export const kecocokan = pgTable("kecocokan", {
-  lowonganId: uuid("lowongan_id").primaryKey().references(() => lowongan.id, { onDelete: "cascade" }),
-  versi: text("versi").notNull(),
-  skor: integer("skor").notNull(),
-  ringkas: text("ringkas").notNull(),
-  kuat: jsonb("kuat").$type<string[]>().notNull(),
-  kurang: jsonb("kurang").$type<string[]>().notNull(),
-});
+export const lamaran = pgTable(
+  "lamaran",
+  {
+    penggunaId: uuid("pengguna_id").notNull().references(() => pengguna.id, { onDelete: "cascade" }),
+    lowonganId: text("lowongan_id").notNull().references(() => lowongan.id),
+    tahap: text("tahap", { enum: TAHAP }).notNull(),
+    catatan: text("catatan").notNull().default(""),
+    dilamarPada: date("dilamar_pada"),
+    diubah: timestamp("diubah", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.penggunaId, table.lowonganId] }), index("lamaran_lowongan_index").on(table.lowonganId)],
+);
 
-/** Bahan lamaran buatan Claude yang bisa diubah pengguna. */
-export const draf = pgTable("draf", {
-  lowonganId: uuid("lowongan_id").primaryKey().references(() => lowongan.id, { onDelete: "cascade" }),
-  versi: text("versi").notNull(),
-  surat: text("surat").notNull(),
-  jawaban: jsonb("jawaban").$type<Jawaban[]>().notNull(),
-  formulir: boolean("formulir").notNull(),
-});
-
-/** Satu baris per impor, supaya tanggalnya ada walau hasilnya nol. */
-export const impor = pgTable("impor", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  hari: date("hari").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+/** Satu baris per pengambilan yang selesai. */
+export const impor = pgTable("impor", { id: uuid("id").primaryKey().defaultRandom(), hari: date("hari").notNull(), dibuat });

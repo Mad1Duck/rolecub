@@ -2,14 +2,15 @@ import { api } from "@loker/ui";
 import { useCallback, useEffect, useState } from "react";
 import { desktop } from "./desktop";
 
-/** Keadaan `path` dari server, lalu diperbarui lewat WebSocket `path/ws` yang menyambung ulang sendiri, atau lewat jembatan di aplikasi desktop. */
-export function useLive<T>(path: string) {
+/** Keadaan `path` dari server, lalu diperbarui lewat WebSocket `path/ws` yang menyambung ulang sendiri, atau lewat jembatan di aplikasi desktop. null = tidak ada di sini. */
+export function useLive<T>(path: string | null) {
   const [data, setData] = useState<T>();
   const [tersambung, setTersambung] = useState(true);
   // juga sesudah tersambung ulang: yang terlewat selagi putus diambil lagi
-  const muat = useCallback(() => void api<T>(path, undefined, "GET").then(setData).catch(() => setTersambung(false)), [path]);
+  const muat = useCallback(() => path && void api<T>(path, undefined, "GET").then(setData).catch(() => setTersambung(false)), [path]);
 
   useEffect(() => {
+    if (!path) return;
     if (desktop) {
       const berhenti = desktop.dengar(path, (isi) => setData(isi as T));
       muat();

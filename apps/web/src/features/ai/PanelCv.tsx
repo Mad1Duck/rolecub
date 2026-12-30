@@ -1,8 +1,10 @@
 import { CV_MAKS_MB, FAKTA_MAKS, type StatusAi, TEKS_CV_MAKS } from "@loker/core";
 import { api, Button, cn, Input, isian } from "@loker/ui";
-import { FileText, KeyRound, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { attempt } from "@/useLoad";
+import { FileText, KeyRound } from "lucide-react";
+import { useRef, useState } from "react";
+import { Galat } from "@/components";
+import { Panel } from "@/components/Panel";
+import { useKerja } from "@/useLoad";
 
 const base64 = (berkas: File) =>
   new Promise<string>((selesai, gagal) => {
@@ -41,22 +43,15 @@ function Kunci({ ai, sibuk, jalankan }: { ai: StatusAi; sibuk: boolean; jalankan
 
 /** Unggah CV dan info tambahan yang dipakai Claude. */
 export function PanelCv({ ai, onUbah, onTutup }: { ai: StatusAi; onUbah: (ai: StatusAi) => void; onTutup: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const pilih = useRef<HTMLInputElement>(null);
   const [fakta, setFakta] = useState(ai.cv?.fakta ?? "");
   // selama belum disunting, mengikuti yang dibaca Claude
   const [sunting, setSunting] = useState<string>();
   const teks = sunting ?? ai.cv?.teks ?? "";
   const gagalBaca = ai.gagal.find((g) => g.jenis === "cv")?.pesan;
-  const [sibuk, setSibuk] = useState(false);
-  useEffect(() => dialog.current!.showModal(), []);
+  const { sibuk, galat, jalankan: kerjakan } = useKerja();
 
-  const jalankan = async (kerja: () => Promise<StatusAi>, pesan?: string) => {
-    setSibuk(true);
-    const berhasil = await attempt(async () => onUbah(await kerja()), pesan);
-    setSibuk(false);
-    return berhasil;
-  };
+  const jalankan = (kerja: () => Promise<StatusAi>, pesan?: string) => kerjakan(async () => onUbah(await kerja()), pesan);
   const unggah = (berkas?: File) => {
     if (!berkas) return;
     void jalankan(async () => {
@@ -68,22 +63,9 @@ export function PanelCv({ ai, onUbah, onTutup }: { ai: StatusAi; onUbah: (ai: St
   const tutup = () => (!berubah || !ai.cv || confirm("Perubahan belum disimpan. Tutup saja?")) && onTutup();
 
   return (
-    <dialog ref={dialog} aria-labelledby="judul-cv" onCancel={(e) => (e.preventDefault(), tutup())} onClick={(e) => e.target === dialog.current && tutup()} className="panel-bawah m-auto w-[calc(100%-2rem)] max-h-[90dvh] max-w-lg overflow-y-auto rounded-xl bg-white">
-      <div className="flex flex-col gap-5 p-6">
-        <header className="flex items-center justify-between">
-          <h2 id="judul-cv" className="text-lg font-bold">CV</h2>
-          <button type="button" aria-label="Tutup" onClick={tutup} className="-mr-2 flex size-10 cursor-pointer items-center justify-center rounded-lg text-muted hover:bg-surface">
-            <X className="size-5" />
-          </button>
-        </header>
-
-        {ai.kunci !== undefined ? (
-          <Kunci ai={ai} sibuk={sibuk} jalankan={jalankan} />
-        ) : !ai.siap && (
-          <p className="rounded-lg bg-warn-soft p-3 text-warn">
-            API key Claude belum dipasang. Isi <b>ANTHROPIC_API_KEY</b> di berkas .env, lalu jalankan <b>bun run docker:dev</b>.
-          </p>
-        )}
+    <Panel judul="CV" onTutup={tutup}>
+        <Galat pesan={galat} />
+        <Kunci ai={ai} sibuk={sibuk} jalankan={jalankan} />
 
         <div className="flex items-center gap-3 rounded-xl bg-surface p-4">
           <FileText className="size-5 shrink-0 text-accent" />
@@ -115,8 +97,7 @@ export function PanelCv({ ai, onUbah, onTutup }: { ai: StatusAi; onUbah: (ai: St
             </div>
           </form>
         )}
-        <p className="text-[13px] text-muted">{ai.kunci !== undefined ? "CV disimpan di laptop ini. PDF-nya dikirim ke Claude sekali untuk dibaca; sesudah itu hanya teksnya." : "CV disimpan di laptop ini. Isinya dikirim ke Claude hanya saat kamu menilai lowongan atau menyiapkan lamaran."}</p>
-      </div>
-    </dialog>
+        <p className="text-[13px] text-muted">CV disimpan di laptop ini. PDF-nya dikirim ke Claude sekali untuk dibaca; sesudah itu hanya teksnya.</p>
+    </Panel>
   );
 }

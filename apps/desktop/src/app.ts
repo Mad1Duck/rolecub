@@ -1,12 +1,15 @@
 /** Alamat yang dipanggil halaman, sama dengan versi server. Dipasang di app://loker, jadi tidak ada port yang dibuka. */
 import { CV_MAKS_MB, FAKTA_MAKS, type StatusLamar, TAHAP, TEKS_CV_MAKS } from "@loker/core";
+import { kriteriaSchema } from "@loker/core/kriteria";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import type { Ai } from "./ai/ai";
+import type { Akun } from "./akun";
 import type { Db } from "./db";
 import { Galat } from "./galat";
 import { daftar, detail, hapusLamaran, simpanLamaran } from "./lowongan";
-import type { Radar } from "./radar/radar";
+import { bacaKriteria } from "./radar/kriteria";
+import type { Sumber } from "./radar/radar";
 
 export type Lamar = { status: () => StatusLamar; buka: (id: string) => Promise<void>; isiUlang: () => Promise<void>; tutup: () => void };
 
@@ -29,18 +32,37 @@ async function badan<S extends z.ZodType>(c: Context, skema: S): Promise<z.infer
   return hasil.data;
 }
 
-export function buatApp({ db, radar, ai, lamar, bukaKriteria }: { db: Db; radar: Radar; ai: Ai; lamar: Lamar; bukaKriteria: () => void }) {
+export function buatApp({ db, sumber, ai, lamar, akun }: { db: Db; sumber: Sumber; ai: Ai; lamar: Lamar; akun: Pick<Akun, "status" | "masuk" | "berhenti" | "keluar" | "hapus"> }) {
   const app = new Hono().basePath("/api/v1");
   const id = (c: Context) => c.req.param("id")!;
 
   app.get("/lowongan", (c) => c.json(daftar(db)));
   app.get("/lowongan/:id", (c) => c.json(detail(db, id(c))));
-  app.put("/lamaran/:id", async (c) => c.json(simpanLamaran(db, id(c), await badan(c, lamaranSchema))));
-  app.delete("/lamaran/:id", (c) => (hapusLamaran(db, id(c)), c.body(null, 204)));
+  app.put("/lamaran/:id", async (c) => {
+    const lamaran = simpanLamaran(db, id(c), await badan(c, lamaranSchema));
+    sumber.lamaranBerubah(id(c));
+    return c.json(lamaran);
+  });
+  app.delete("/lamaran/:id", (c) => {
+    hapusLamaran(db, id(c));
+    sumber.lamaranBerubah(id(c));
+    return c.body(null, 204);
+  });
 
-  app.get("/radar", (c) => c.json(radar.status()));
-  app.post("/radar", (c) => c.json(radar.mulai(), 202));
-  app.post("/kriteria", (c) => (bukaKriteria(), c.body(null, 204)));
+  app.get("/kriteria", (c) => c.json({ kriteria: bacaKriteria(db) }));
+  app.put("/kriteria", async (c) => {
+    await sumber.simpanKriteria(await badan(c, kriteriaSchema));
+    return c.json({ kriteria: bacaKriteria(db) });
+  });
+
+  app.get("/akun", (c) => c.json(akun.status()));
+  app.post("/akun/masuk", async (c) => c.json(await akun.masuk()));
+  app.delete("/akun/masuk", (c) => c.json(akun.berhenti()));
+  app.delete("/akun/sesi", async (c) => c.json(await akun.keluar()));
+  app.delete("/akun/saya", async (c) => c.json(await akun.hapus()));
+
+  app.get("/radar", (c) => c.json(sumber.status()));
+  app.post("/radar", (c) => c.json(sumber.mulai(), 202));
 
   app.get("/ai", (c) => c.json(ai.status()));
   app.put("/ai/kunci", async (c) => c.json(await ai.pasangKunci((await badan(c, kunciSchema)).kunci)));

@@ -6,16 +6,15 @@
   "scripts": {
     "build": "tsc -p tsconfig.json --noEmit",
     "start": "bun src/index.ts",
-    "seed": "bun src/cli/seed.ts",
     "dev": "bun --hot src/index.ts",
     "pekerja": "bun src/pekerja.ts",
+    "ambil": "bun src/cli/ambil.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "bun test --timeout 30000 test/api.spec.ts && bun test --timeout 30000 test/ai.spec.ts",
+    "test": "bun test --timeout 30000",
     "db:generate": "drizzle-kit generate --config drizzle.config.ts",
     "db:migrate": "drizzle-kit migrate --config drizzle.config.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.25.0",
     "@loker/core": "workspace:*",
     "bullmq": "^5.0.0",
     "dotenv": "^16.4.7",

@@ -1,8 +1,13 @@
-import { api } from "@loker/ui";
+import { api, RequestError } from "@loker/ui";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { desktop } from "./desktop";
 
-const pesan = (error: unknown) => (error instanceof Error ? error.message : "Ada yang salah");
+function pesan(error: unknown) {
+  // sesinya berakhir: halaman masuk ditampilkan
+  if (!desktop && error instanceof RequestError && error.status === 401) location.reload();
+  return error instanceof Error ? error.message : "Ada yang salah";
+}
 
 /** Jalankan aksi; kesalahan ditampilkan sebagai toast. */
 export async function attempt(work: () => Promise<unknown>, done?: string) {
@@ -14,6 +19,27 @@ export async function attempt(work: () => Promise<unknown>, done?: string) {
     toast.error(pesan(error));
     return false;
   }
+}
+
+/** Seperti `attempt`, untuk di dalam dialog: toast tertutup dialognya, jadi kesalahannya dikembalikan sebagai teks. */
+export function useKerja() {
+  const [sibuk, setSibuk] = useState(false);
+  const [galat, setGalat] = useState("");
+  const jalankan = useCallback(async (work: () => Promise<unknown>, done?: string) => {
+    setSibuk(true);
+    setGalat("");
+    try {
+      await work();
+      if (done) toast.success(done);
+      return true;
+    } catch (error) {
+      setGalat(pesan(error));
+      return false;
+    } finally {
+      setSibuk(false);
+    }
+  }, []);
+  return { sibuk, galat, jalankan };
 }
 
 /** Ambil data tiap `path` atau `versi` berubah; saat hanya versinya, data lama tetap tampil sampai yang baru datang. Jawaban yang terlambat dari path lama diabaikan. */

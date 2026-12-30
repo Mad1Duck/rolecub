@@ -1,5 +1,4 @@
-import type { Context } from "hono";
-import { ApiDoc, ApiTags, Controller, Get, HttpException, Injectable, Post, Public, Singleton, Use, WebSocket } from "hono-forge";
+import { ApiDoc, ApiTags, Controller, Get, HttpException, Injectable, Public, Singleton, Use, WebSocket } from "hono-forge";
 import { listen } from "@app/infra/realtime";
 import { sameOrigin } from "@app/shared/same-origin";
 import { RadarService, SALURAN_RADAR } from "./radar.service";
@@ -20,16 +19,9 @@ export class RadarController {
 
   @Get("/")
   @Public()
-  @ApiDoc({ summary: "Keadaan pengambilan lowongan" })
+  @ApiDoc({ summary: "Keadaan pengambilan lowongan. Memulainya hanya lewat jadwal atau cli/ambil.ts" })
   status() {
     return lewatRedis(this.radar.status());
-  }
-
-  @Post("/")
-  @Public()
-  @ApiDoc({ summary: "Ambil lowongan sekarang" })
-  async mulai(c: Context) {
-    return c.json(await lewatRedis(this.radar.mulai()), 202);
   }
 
   @WebSocket("/ws")

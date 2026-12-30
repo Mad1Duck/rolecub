@@ -13,7 +13,6 @@
       "name": "api",
       "version": "1.0.0",
       "dependencies": {
-        "@anthropic-ai/sdk": "^1.25.0",
         "@loker/core": "workspace:*",
         "bullmq": "^5.0.0",
         "dotenv": "^16.4.7",
@@ -76,6 +75,9 @@
     "packages/core": {
       "name": "@loker/core",
       "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.5.4",
+      },
       "devDependencies": {
         "@types/bun": "^1.3.14",
       },
@@ -100,6 +102,9 @@
       },
     },
   },
+  "trustedDependencies": [
+    "electron",
+  ],
   "packages": {
     "@anthropic-ai/sdk": ["@anthropic-ai/sdk@1.25.0", "", { "dependencies": { "@opentelemetry/api": "^1.4.1", "json-schema-to-ts": "^3.1.1", "standardwebhooks": ">=1.0.0 <1.4.0" }, "peerDependencies": { "zod": "^3.25.0 || ^4.0.0" }, "optionalPeers": ["zod"], "bin": { "anthropic-ai-sdk": "bin/cli" } }, "sha512-+PBRxK7amKUKyBpP32pyTOZlStogmvBf36RBeBK5osjWmpCupq9Z6FrdN+UiIR6+KdwbCR6196UWH9YOJAiuQQ=="],
 

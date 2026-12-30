@@ -4,12 +4,12 @@ import { Hono } from "hono";
 import { container, discoverControllers, HonoRouteBuilder, OpenAPIGenerator } from "hono-forge";
 import { DatabaseLifecycle } from "./infra/database/client";
 import { Realtime } from "./infra/realtime";
-import { AiService } from "./modules/ai/ai.service";
+import { RateLimitStore } from "./infra/rate-limit.store";
 import { RadarService } from "./modules/radar/radar.service";
 
 export async function createApp() {
   // boot() hanya memanggil onInit pada singleton yang sudah dibuat
-  for (const service of [DatabaseLifecycle, Realtime, RadarService, AiService]) container.resolve<object>(service);
+  for (const service of [DatabaseLifecycle, Realtime, RadarService, RateLimitStore]) container.resolve<object>(service);
   await container.boot();
 
   const app = new Hono();

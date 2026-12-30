@@ -1,34 +1,38 @@
+import type { Pengguna } from "@loker/core";
 import type { Context } from "hono";
-import { ApiDoc, ApiTags, Controller, Get, Injectable, Public, Singleton, ValidatedParam, ValidatedQuery } from "hono-forge";
+import { ApiDoc, ApiTags, Body, Controller, Get, Injectable, Param, Post, RequireAuth, Singleton, Use, User } from "hono-forge";
 import { z } from "zod";
-import { cariSchema } from "./lowongan.schema";
+import { sameOrigin } from "@app/shared/same-origin";
 import { LowonganService } from "./lowongan.service";
 
+const isiSchema = z.object({ id: z.array(z.string()).min(1).max(100) });
+
 @ApiTags("Lowongan")
-@Controller("/v1")
+@Controller("/v1/lowongan")
+@Use(sameOrigin)
 @Injectable([LowonganService])
 @Singleton()
 export class LowonganController {
   constructor(private lowongan: LowonganService) {}
 
-  @Get("/lowongan")
-  @Public()
-  @ApiDoc({ summary: "Hasil saringan, terbaru dulu" })
-  async daftar(c: Context) {
-    return this.lowongan.daftar(await ValidatedQuery(c, cariSchema));
+  @Get("/")
+  @RequireAuth()
+  @ApiDoc({ summary: "Yang cocok dengan kriteria pengguna dan yang dilacaknya, terbaru dulu" })
+  daftar(c: Context) {
+    return this.lowongan.daftar(User<Pengguna>(c).id);
   }
 
-  @Get("/lowongan/:id")
-  @Public()
+  @Post("/isi")
+  @RequireAuth()
+  @ApiDoc({ summary: "Isi beberapa lowongan sekaligus, untuk aplikasi desktop" })
+  async isi(c: Context) {
+    return this.lowongan.isi((await Body(c, isiSchema)).id);
+  }
+
+  @Get("/:id")
+  @RequireAuth()
   @ApiDoc({ summary: "Satu lowongan beserta isinya" })
-  async detail(c: Context) {
-    return this.lowongan.detail(await ValidatedParam(c, "id", z.uuid()));
-  }
-
-  @Get("/ringkasan")
-  @Public()
-  @ApiDoc({ summary: "Jumlah lowongan dan lamaran" })
-  ringkasan() {
-    return this.lowongan.ringkasan();
+  detail(c: Context) {
+    return this.lowongan.detail(User<Pengguna>(c).id, Param(c, "id"));
   }
 }

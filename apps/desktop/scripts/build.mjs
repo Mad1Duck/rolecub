@@ -3,6 +3,10 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { build } from "esbuild";
 
+// alamat server akun, misalnya LOKER_SERVER=https://loker.example.com. Kosong = aplikasi tanpa akun.
+const server = process.env.LOKER_SERVER ?? "";
+if (server && !/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)(:|$))/.test(server)) throw new Error("LOKER_SERVER harus https, kecuali localhost");
+
 fs.rmSync("dist", { recursive: true, force: true });
 execFileSync("bun", ["x", "vite", "build", "--logLevel", "warn", "--outDir", "../desktop/dist/web", "--emptyOutDir"], { cwd: "../web", stdio: "inherit" });
 await build({
@@ -12,7 +16,7 @@ await build({
   format: "cjs",
   target: "node24",
   external: ["electron"],
-  loader: { ".toml": "text" },
+  define: { "process.env.LOKER_SERVER_BAWAAN": JSON.stringify(server) },
   outdir: "dist",
   outExtension: { ".js": ".cjs" },
   logLevel: "warning",

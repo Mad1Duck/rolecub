@@ -1,30 +1,33 @@
 import { hariIni, type Lamaran, type Tahap, tanggalLamar } from "@loker/core";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { HttpException, Injectable, Singleton } from "hono-forge";
 import { DB, type Db } from "@app/config/tokens";
 import { lamaran, lowongan } from "@app/infra/database/schema";
+
+const milik = (penggunaId: string, lowonganId: string) => and(eq(lamaran.penggunaId, penggunaId), eq(lamaran.lowonganId, lowonganId));
 
 @Injectable([DB])
 @Singleton()
 export class LamaranService {
   constructor(private db: Db) {}
 
-  async simpan(lowonganId: string, isi: { tahap: Tahap; catatan: string }): Promise<Lamaran> {
+  async simpan(penggunaId: string, lowonganId: string, { tahap, catatan, dilamarPada }: { tahap: Tahap; catatan: string; dilamarPada?: string | null }): Promise<Lamaran> {
     return this.db.transaction(async (tx) => {
-      const [ada] = await tx.select({ id: lowongan.id }).from(lowongan).where(eq(lowongan.id, lowonganId)).for("update");
+      // dikunci supaya lowongannya tidak terhapus oleh pengambilan yang sedang selesai
+      const [ada] = await tx.select({ id: lowongan.id }).from(lowongan).where(eq(lowongan.id, lowonganId)).for("share");
       if (!ada) throw HttpException.notFound("Lowongan tidak ditemukan");
-      const [lama] = await tx.select().from(lamaran).where(eq(lamaran.lowonganId, lowonganId));
-      const nilai = { ...isi, dilamarPada: tanggalLamar(isi.tahap, lama?.dilamarPada ?? null, hariIni()), updatedAt: new Date() };
+      const [lama] = await tx.select().from(lamaran).where(milik(penggunaId, lowonganId));
+      const nilai = { tahap, catatan, dilamarPada: tanggalLamar(tahap, lama?.dilamarPada ?? dilamarPada ?? null, hariIni()), diubah: new Date() };
       const [baru] = await tx
         .insert(lamaran)
-        .values({ lowonganId, ...nilai })
-        .onConflictDoUpdate({ target: lamaran.lowonganId, set: nilai })
+        .values({ penggunaId, lowonganId, ...nilai })
+        .onConflictDoUpdate({ target: [lamaran.penggunaId, lamaran.lowonganId], set: nilai })
         .returning({ tahap: lamaran.tahap, catatan: lamaran.catatan, dilamarPada: lamaran.dilamarPada });
       return baru!;
     });
   }
 
-  async hapus(lowonganId: string) {
-    await this.db.delete(lamaran).where(eq(lamaran.lowonganId, lowonganId));
+  async hapus(penggunaId: string, lowonganId: string) {
+    await this.db.delete(lamaran).where(milik(penggunaId, lowonganId));
   }
 }

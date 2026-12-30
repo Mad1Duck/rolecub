@@ -36,17 +36,18 @@ export type Cv = {
   nama: string;
   fakta: string;
   diunggah: string;
-  /** Hanya di aplikasi desktop: isi CV yang sudah dibaca Claude. null = belum dibaca. */
-  teks?: string | null;
+  /** Isi CV yang sudah dibaca Claude. null = belum dibaca. */
+  teks: string | null;
 };
 
+/** Hanya di aplikasi desktop: CV dan API key tidak pernah sampai ke server. */
 export type StatusAi = {
-  /** API key Claude terpasang di server. */
+  /** API key Claude terpasang. */
   siap: boolean;
-  /** Hanya di aplikasi desktop: key yang disamarkan, null = belum dipasang. */
-  kunci?: string | null;
-  /** Hanya di aplikasi desktop: CV sedang dibaca Claude. */
-  membaca?: boolean;
+  /** Key yang disamarkan, null = belum dipasang. */
+  kunci: string | null;
+  /** CV sedang dibaca Claude. */
+  membaca: boolean;
   cv: Cv | null;
   /** Lowongan yang sedang atau menunggu dinilai, dan yang drafnya sedang dibuat. */
   menilai: string[];

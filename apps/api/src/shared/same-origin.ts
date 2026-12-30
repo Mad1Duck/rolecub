@@ -5,6 +5,6 @@ import { HttpException } from "hono-forge";
 export const sameOrigin: MiddlewareHandler = async (c, next) => {
   const origin = c.req.header("origin");
   if (c.req.method === "GET" && !c.req.header("upgrade")) return next();
-  if (origin && new URL(origin).host !== c.req.header("host")) throw HttpException.forbidden("Permintaan dari situs lain ditolak");
+  if (origin && (!URL.canParse(origin) || new URL(origin).host !== c.req.header("host"))) throw HttpException.forbidden("Permintaan dari situs lain ditolak");
   await next();
 };

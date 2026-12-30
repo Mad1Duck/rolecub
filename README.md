@@ -1,10 +1,26 @@
 # Loker Radar
 
-Monorepo Bun: `apps/api` (Hono + hono-forge + Drizzle + Postgres + BullMQ), `apps/web` (React + Vite), `apps/radar` (Python, pengambil dan penyaring lowongan), `packages/core` (tipe dan aturan bersama), `packages/ui` (gaya dan komponen bersama).
+Mencari lowongan remote dari Greenhouse, Lever, dan Ashby, menyaringnya menurut kriteria tiap orang, dan mencatat lamarannya.
 
-Pekerja menjalankan `apps/radar` sekali sehari dan menyimpan hasilnya ke Postgres; API menampilkannya dan mencatat lamaran.
+Monorepo Bun:
 
-Ada dua versi dengan tampilan yang sama: **desktop** (`apps/desktop`, Electron, berdiri sendiri) dan **Docker** (`apps/api` dan `apps/radar`). Datanya terpisah.
+| Folder | Isi |
+| --- | --- |
+| `apps/desktop` | Aplikasi Windows (Electron). Bisa dipakai tanpa akun dan tanpa server. |
+| `apps/web` | Halaman (React + Vite), dipakai di browser dan di aplikasi desktop. |
+| `apps/api` | Server (Hono + hono-forge + Drizzle + Postgres + BullMQ): akun, kriteria, lamaran, dan lowongan bersama. |
+| `apps/radar` | Pengambil lowongan di server (Python). |
+| `packages/core`, `packages/ui` | Aturan dan tipe bersama; gaya dan komponen bersama. |
+
+## Apa yang disimpan di mana
+
+| Data | Tanpa akun | Dengan akun |
+| --- | --- | --- |
+| Lowongan | diambil laptop sendiri | diambil server sekali sehari untuk semua orang |
+| Kriteria, tahap, catatan lamaran | laptop | server, dan salinannya di laptop |
+| CV, API key Claude, penilaian, draf | laptop | tetap hanya di laptop |
+
+Browser hanya untuk yang punya akun, tanpa fitur AI dan pengisian formulir.
 
 ## Versi desktop
 
@@ -16,53 +32,68 @@ bun run test
 bun run dist     # pemasang Windows di release/
 ```
 
-- Data di `%APPDATA%\Loker Radar`: `loker.db` (SQLite), `loker.toml` (kriteria), `indeks/` (daftar perusahaan). `LOKER_DATA` memakai folder lain, untuk mencoba tanpa menyentuh data asli.
-- Pengambilan lowongan ditulis ulang dalam TypeScript (`src/radar`) dan berjalan di proses terpisah, tiap pukul 06.00 WIB selama aplikasi menyala atau ada di baki. Yang terlewat dikejar saat dibuka.
-- API key Claude dikunci dengan `safeStorage` (akun Windows). Halaman hanya menerima empat karakter terakhirnya.
+Alamat server akun ditetapkan saat dibangun. Kosong = tombol akunnya tidak ada.
+
+```sh
+LOKER_SERVER=https://loker.example.com bun run dist
+```
+
+- Data di `%APPDATA%\Loker Radar`: `loker.db` (SQLite), `indeks/` (daftar perusahaan), `akun.json`, dan `akun/<id>/loker.db` untuk tiap akun. `LOKER_DATA` memakai folder lain, untuk mencoba tanpa menyentuh data asli.
+- Akun pertama yang masuk membawa salinan data yang dipakai tanpa akun. Keluar mengembalikan ke data tanpa akun.
+- Tanpa akun, lowongan diambil `src/radar` di proses terpisah, tiap pukul 06.00 WIB selama aplikasi menyala atau ada di baki. Dengan akun, `src/sinkron.ts` menyamakan dengan server tiap 30 menit. Perubahan tanpa internet dikirim begitu tersambung.
+- API key Claude dan token akun dikunci dengan `safeStorage` (akun Windows). Halaman hanya menerima empat karakter terakhir API key.
 - PDF CV dikirim ke Claude sekali untuk dijadikan teks (`bacaCv`). Penilaian dan draf memakai teks itu.
 - **Lamar** membuka formulir asli perusahaan di dalam jendela (`src/formulir-jendela.ts`), mengisi kolom yang kosong (`src/isian.ts`), dan memasang CV. Tombol kirim tidak pernah ditekan oleh aplikasi. Sebagian situs mengunggah CV dan menyimpan isian begitu formulirnya terisi, sebelum tombol kirim ditekan.
 
-## Menjalankan versi Docker
+## Server di laptop
 
 ```sh
 bun install
-bun run infra:up     # Postgres :5436, Redis :6386
-bun run db:migrate
-bun run seed         # opsional: data contoh
-bun run dev          # API :3110, web http://localhost:5178
+bun run docker:dev       # semuanya, lalu buka http://localhost:8088
 ```
 
-Semua lewat Docker: `bun run docker:dev`, lalu buka http://localhost:8088.
+Tanpa Docker untuk API dan web:
+
+```sh
+bun run infra:up         # Postgres :5436, Redis :6386
+bun run db:migrate
+bun run dev              # API :3110, web http://localhost:5178
+```
 
 `bun run test` butuh Redis dan Postgres yang sudah termigrasi. `bun run typecheck` memeriksa tipe.
 
-## Pengambilan lowongan
-
-Dikerjakan proses terpisah, **pekerja** (`apps/api/src/pekerja.ts`), lewat antrean BullMQ di Redis. Jadwalnya tiap hari pukul 06.00 WIB (`RADAR_JADWAL`); yang terlewat selagi laptop mati dikejar saat menyala lagi. Yang gagal dicoba lagi sejam kemudian, paling banyak 3 kali. Web punya tombol **Ambil** dan menerima kemajuannya lewat WebSocket `/v1/radar/ws`.
-
-- Hasil masuk ke database tiap 60 perusahaan. Hasil lama baru dibersihkan setelah pengambilan sukses sampai akhir; tahap dan catatan lamaran tidak pernah diubah.
-- Sampelnya `jumlah_papan` perusahaan, dipilih acak tetapi tetap menurut `benih`, dari semua situs.
-- Pengambilan yang terputus dilanjutkan. Yang terulang paling banyak satu halaman indeks atau 60 perusahaan.
-- Kriteria ada di `apps/radar/loker.toml`, dibaca pada pengambilan berikutnya tanpa build ulang.
-
-## AI (Claude) di versi Docker
-
-Isi `ANTHROPIC_API_KEY` di `.env`, lalu `bun run docker:dev`. Tanpa Docker, isi di `apps/api/.env`. Kosong = fitur ini mati.
-
-- **Kecocokan CV**: skor 0-100, alasannya, dan yang kurang. Tidak berjalan sendiri, hanya saat tombol **Nilai** ditekan. Yang sudah dinilai dengan CV yang sama dilewati.
-- **Siapkan lamaran**: surat lamaran dan jawaban formulir, yang bisa disunting. Pertanyaannya dibaca dari API publik Greenhouse; untuk Lever dan Ashby hanya suratnya. Yang tidak ada di CV dikosongkan dan ditandai. Aplikasi ini tidak pernah mengirim lamaran.
-- Kodenya di `apps/api/src/modules/ai`. Panggilannya lewat antrean BullMQ `ai-*` di proses API, dua sekaligus, dan yang gagal tidak diulang sendiri karena berbayar.
-- Modelnya `AI_MODEL` (bawaan `claude-opus-5-6`). Permintaan yang ditolak pengaman model dicoba dengan model cadangan Claude.
-
-## Memperbarui container
+Memperbarui container:
 
 ```sh
 bun run docker:dev       # API dan web; pekerja tidak disentuh
 bun run docker:pekerja   # pekerja; ditolak selagi pengambilan berjalan (--paksa untuk tetap jalan)
 ```
 
-Perbarui pekerja kalau `apps/radar`, `apps/api/src/infra`, atau skema database berubah. Tanpa Docker, jalankan `bun run dev:pekerja` (butuh Python 3.11 ke atas).
+Perbarui pekerja kalau `apps/radar`, `apps/api/src/infra`, atau skema database berubah.
 
-## Keamanan versi Docker
+## Login
 
-CV disimpan di Postgres lokal dan hanya dikirim ke API Claude. Tidak ada login. API dan semua port Docker hanya terbuka di 127.0.0.1. Tambahkan login sebelum aplikasi ini dibuka dari perangkat lain.
+Tanpa `GOOGLE_CLIENT_ID`, development memakai **login uji**: isi nama apa saja. Di production login uji tidak ada dan Google wajib diatur.
+
+Google Cloud Console > OAuth client ID jenis Web, dengan redirect URI `<alamat>/api/v1/akun/google/callback`. Yang diminta hanya nama (`openid profile`), dan yang disimpan hanya nama serta id akun Google.
+
+Aplikasi desktop masuk lewat browser: ia menunggu di port sementara di 127.0.0.1, menerima kode sekali pakai, lalu menukarnya dengan token memakai rahasia yang tidak pernah lewat browser.
+
+## Pengambilan lowongan di server
+
+Dikerjakan proses terpisah, **pekerja** (`apps/api/src/pekerja.ts`), lewat antrean BullMQ di Redis. Jadwalnya tiap hari pukul 06.00 WIB (`RADAR_JADWAL`); yang terlewat dikejar saat menyala lagi. Yang gagal dicoba lagi sejam kemudian, paling banyak 3 kali. `bun run ambil` memulainya sekarang.
+
+- Yang disimpan semua lowongan remote berumur paling lama 60 hari. Yang cocok untuk tiap orang dihitung saat diminta, jadi mengubah kriteria langsung terlihat.
+- Masuk ke database tiap 60 perusahaan. Yang tidak terlihat 30 hari dihapus, kecuali ada yang melacaknya.
+- Sampelnya `jumlah_papan` perusahaan, dipilih acak tetapi tetap menurut `benih` di `apps/radar/loker.toml`. Kriteria di berkas itu hanya untuk menjalankan `radar.py` sendiri.
+- Pengambilan yang terputus dilanjutkan. Yang terulang paling banyak satu halaman indeks atau 60 perusahaan.
+
+## Deploy
+
+`docker-compose.prod.yml` hanya berisi aplikasinya; Postgres dan Redis dari infra bersama di jaringan `INFRA_NETWORK`.
+
+1. Buat database dan penggunanya di Postgres bersama.
+2. Di mesin runner, isi `~/apps/loker/.env` menurut `.env.production.example`.
+3. Arahkan domain (HTTPS) ke `loker-web:80`.
+4. Push ke `development`: `.github/workflows/deploy.yml` membangun, memigrasi, dan menyalakannya. Manual: `bun run docker:prod`.
+5. Bangun ulang aplikasi desktop dengan `LOKER_SERVER` berisi domain itu.

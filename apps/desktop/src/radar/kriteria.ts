@@ -1,37 +1,57 @@
-/** Kriteria pencarian dari loker.toml. Isian salah ketik ditolak, bukan diabaikan. */
+/** Kriteria pencarian yang tersimpan di database, dan penerapannya ke lowongan yang sudah terambil. */
+import fs from "node:fs";
+import path from "node:path";
+import { BENTUK, type Calon, type Kriteria, linkAman, saringSemua, UMUR_MAKS } from "@loker/core";
+import { kriteriaSchema } from "@loker/core/kriteria";
 import { parse } from "smol-toml";
-import { z } from "zod";
-import { API } from "./papan";
+import { type Db, setelan, transaksi } from "../db";
 
-const teks = z.array(z.string().trim().min(1));
-const angka = z.number().int().min(1);
-const skema = z.strictObject({
-  umum: z.strictObject({ sumber: z.array(z.enum(Object.keys(API) as [keyof typeof API])).min(1), jumlah_papan: angka, benih: angka, abaikan_perusahaan: teks }),
-  pencarian: z
-    .array(
-      z.strictObject({
-        nama: z.string().trim().min(1),
-        judul: teks.min(1),
-        judul_dikecualikan: teks,
-        bentuk: z.array(z.enum(["full-time", "part-time", "kontrak", "magang"])),
-        menerima: teks.min(1),
-        umur_maksimal_hari: angka,
-      }),
-    )
-    .min(1),
-});
-export type Kriteria = z.infer<typeof skema>;
-export type Pencarian = Kriteria["pencarian"][number];
+type BarisSaring = Omit<Calon, "perusahaan" | "remote"> & { id: string; link: string; papan: string; remote: boolean | number };
 
-export function bacaKriteria(isi: string): Kriteria {
-  let data: unknown;
+/** null = belum diisi. */
+export const bacaKriteria = (db: Db): Kriteria | null => JSON.parse(setelan.baca(db, "kriteria") ?? "null");
+export const tulisKriteria = (db: Db, kriteria: Kriteria | null) => setelan.tulis(db, "kriteria", kriteria && JSON.stringify(kriteria));
+
+/** Masukkan yang lolos saringan ke `hasil`; mengembalikan jumlahnya. */
+export function saringKe(db: Db, baris: BarisSaring[], kriteria: Kriteria, hari: string) {
+  const masuk = db.prepare("INSERT INTO hasil VALUES(?,?,?) ON CONFLICT(id, pencarian) DO UPDATE SET status=excluded.status");
+  let n = 0;
+  for (const b of baris)
+    if (linkAman(b.link)) for (const h of saringSemua({ ...b, perusahaan: b.papan, remote: !!b.remote }, kriteria, hari)) n += Number(masuk.run(b.id, h.pencarian, h.status).changes);
+  return n;
+}
+
+/** Hasil diganti dengan yang lolos dari semua lowongan yang masih terlihat sejak `sejak`. */
+export function gantiHasil(db: Db, kriteria: Kriteria, sejak: string, hari: string) {
+  const baris = db.prepare("SELECT id, link, papan, judul, lokasi, remote, bentuk, posting FROM lowongan WHERE terakhir>=? AND remote=1").all(sejak) as unknown as BarisSaring[];
+  db.exec("DELETE FROM hasil");
+  saringKe(db, baris, kriteria, hari);
+}
+
+/** Kriteria baru langsung berlaku untuk yang sudah terambil; termasuk dari kemarin, kalau pengambilan hari ini belum selesai. */
+export const terapkanKriteria = (db: Db, kriteria: Kriteria, hari: string) =>
+  transaksi(db, () => {
+    tulisKriteria(db, kriteria);
+    const { sejak } = db.prepare("SELECT date(max(terakhir), '-1 day') sejak FROM lowongan").get() as { sejak: string | null };
+    if (sejak) gantiHasil(db, kriteria, sejak, hari);
+  });
+
+/** Versi lama menyimpan kriterianya di loker.toml. Dipindahkan sekali, lalu berkasnya diganti nama. */
+export function pindahkanToml(db: Db, folder: string) {
+  const berkas = path.join(folder, "loker.toml");
+  if (bacaKriteria(db) || !fs.existsSync(berkas)) return;
   try {
-    data = parse(isi.replace(/^\uFEFF/, ""));
+    const lama = parse(fs.readFileSync(berkas, "utf-8").replace(/^\uFEFF/, "")) as any;
+    tulisKriteria(
+      db,
+      kriteriaSchema.parse({
+        pencarian: lama.pencarian.map((p: any) => ({ ...p, bentuk: p.bentuk.length ? p.bentuk : BENTUK, umur_maksimal_hari: Math.min(p.umur_maksimal_hari, UMUR_MAKS) })),
+        abaikan_perusahaan: lama.umum.abaikan_perusahaan,
+      }),
+    );
+    fs.renameSync(berkas, `${berkas}.lama`);
   } catch (error) {
-    throw new Error(`Kriteria tidak bisa dibaca: ${String((error as Error).message).split("\n")[0]}`);
+    // tidak terbaca: pengguna mengisinya lagi di aplikasi
+    console.error("loker.toml tidak bisa dipindahkan:", error);
   }
-  const hasil = skema.safeParse(data);
-  if (hasil.success) return hasil.data;
-  const [salah] = hasil.error.issues;
-  throw new Error(`Kriteria keliru di ${salah!.path.join(".") || "berkas"}: ${"keys" in salah! ? `isian tidak dikenal ${(salah.keys as string[]).join(", ")}` : salah!.message}`);
 }

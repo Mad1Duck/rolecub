@@ -8,7 +8,7 @@ export type Simpan = (id: string, isi: Isian | null) => Promise<boolean>;
 
 /** Semua lowongan beserta lamarannya. Perubahan lamaran langsung terlihat, lalu disimpan berurutan ke server. */
 export function useLowongan(versi: number) {
-  const { data, error, reload } = useLoad<Lowongan[]>("/lowongan?lingkup=semua", versi);
+  const { data, error, reload } = useLoad<Lowongan[]>("/lowongan", versi);
   const [lokal, setLokal] = useState<Record<string, Lamaran | null>>({});
   const antre = useRef(Promise.resolve(true));
 

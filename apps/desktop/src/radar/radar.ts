@@ -1,7 +1,8 @@
 /** Kapan lowongan diambil: tiap pukul 06.00 WIB selama aplikasi menyala, dan yang terlewat dikejar saat dibuka. */
-import { hariIni, type StatusRadar } from "@loker/core";
+import { hariIni, type Kriteria, type StatusRadar } from "@loker/core";
 import { type Db, setelan } from "../db";
 import { Galat } from "../galat";
+import { bacaKriteria, terapkanKriteria } from "./kriteria";
 import type { PesanRadar } from "./proses";
 
 const JAM = 3_600_000;
@@ -14,7 +15,18 @@ export const jadwalTerakhir = (kini: number) => Math.floor((kini + 1 * JAM) / HA
 /** Menjalankan satu pengambilan; mengembalikan cara menghentikannya. */
 export type Jalankan = (hari: string, terima: (pesan: PesanRadar) => void) => () => void;
 
-export class Radar {
+/** Dari mana lowongan datang: diambil sendiri (Radar) atau dari server akun (Sinkron). */
+export interface Sumber {
+  status(): StatusRadar;
+  /** Dipanggil saat aplikasi dibuka, laptop bangun, dan tiap beberapa menit. */
+  periksa(): void;
+  mulai(): StatusRadar;
+  simpanKriteria(kriteria: Kriteria): Promise<void>;
+  lamaranBerubah(id: string): void;
+  tutup(): void;
+}
+
+export class Radar implements Sumber {
   private berjalan = false;
   private kemajuan = "";
   private tersimpan = 0;
@@ -38,9 +50,8 @@ export class Radar {
     };
   }
 
-  /** Dipanggil saat aplikasi dibuka, laptop bangun, dan tiap beberapa menit. */
   periksa() {
-    if (this.berjalan) return;
+    if (this.berjalan || !bacaKriteria(this.db)) return;
     const kini = this.kini();
     const ulang = this.baca("coba_lagi");
     if (ulang) {
@@ -57,6 +68,7 @@ export class Radar {
 
   mulai() {
     if (this.berjalan) throw new Galat(409, "Pengambilan sedang berjalan");
+    if (!bacaKriteria(this.db)) throw new Galat(409, "Isi kriteria pencarian dulu");
     // tanggalnya dikunci, supaya yang dilanjutkan lewat tengah malam tidak mengulang dari awal
     const kemarin = hariIni(new Date(this.kini() - HARI));
     const lama = this.baca("hari");
@@ -93,6 +105,13 @@ export class Radar {
     }
     this.siarkan(this.status());
   }
+
+  async simpanKriteria(kriteria: Kriteria) {
+    terapkanKriteria(this.db, kriteria, hariIni(new Date(this.kini())));
+    this.periksa();
+  }
+
+  lamaranBerubah() {}
 
   tutup() {
     this.berjalan = false;

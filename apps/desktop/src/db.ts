@@ -11,7 +11,8 @@ export function bukaDb(berkas: string): Db {
   const db = new DatabaseSync(berkas, { timeout: 10_000 });
   db.exec("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA synchronous=NORMAL");
   db.function("kode", { deterministic: true }, (link) => kode(String(link)));
-  if ((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version < 1)
+  const { user_version: versi } = db.prepare("PRAGMA user_version").get() as { user_version: number };
+  if (versi < 1)
     transaksi(db, () => {
       db.exec(`
         CREATE TABLE IF NOT EXISTS papan(sistem TEXT, papan TEXT, hari TEXT, status TEXT, jumlah INT, PRIMARY KEY(sistem, papan));
@@ -29,6 +30,8 @@ export function bukaDb(berkas: string): Db {
         CREATE TABLE setelan(kunci TEXT PRIMARY KEY, nilai TEXT NOT NULL);
         PRAGMA user_version=1`);
     });
+  // lamaran yang belum sampai ke server; `n` berganti tiap perubahan
+  if (versi < 2) db.exec("CREATE TABLE kirim(id TEXT PRIMARY KEY, n TEXT NOT NULL); PRAGMA user_version=2");
   return db;
 }
 

@@ -19,6 +19,8 @@ export const Gagal = ({ pesan, onRetry }: { pesan: string; onRetry: () => void }
   </div>
 );
 
+export const Galat = ({ pesan }: { pesan: string }) => pesan && <p role="alert" className="text-danger">{pesan}</p>;
+
 export const tanggal = (hari: string) => new Date(`${hari}T00:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
 
 export const umur = (posting: string) => (umurHari(posting) === 0 ? "hari ini" : `${umurHari(posting)} hari lalu`);

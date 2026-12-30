@@ -18,10 +18,11 @@
     "docker:dev": "docker compose up -d --build web && docker compose up -d --no-recreate pekerja",
     "docker:pekerja": "bun scripts/pekerja.ts",
     "docker:logs": "docker compose logs -f api",
+    "docker:prod": "docker compose -f docker-compose.prod.yml up -d --build",
     "docker:down": "docker compose down",
     "db:generate": "bun run --filter api db:generate",
     "db:migrate": "bun run --filter api db:migrate",
-    "seed": "cd apps/api && bun src/cli/seed.ts"
+    "ambil": "docker compose exec pekerja bun src/cli/ambil.ts"
   },
   "devDependencies": {
     "turbo": "^2.0.9",
