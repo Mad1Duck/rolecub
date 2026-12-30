@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
-import { hariIni } from "@loker/core";
+import { hariIni } from "@rolecub/core";
 import { Ai } from "../src/ai/ai";
 import { pasangkan } from "../src/ai/claude";
 import { alamatFormulir, uraikan } from "../src/ai/formulir";
@@ -164,7 +164,7 @@ test("lamaran: disimpan, bertanggal, dan bertahan walau hasil berganti", async (
 });
 
 test("berkas data milik pengambil Python bisa langsung dibuka", () => {
-  const berkas = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "loker-uji-")), "loker.db");
+  const berkas = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "rolecub-uji-")), "rolecub.db");
   const lama = new DatabaseSync(berkas);
   lama.exec(`CREATE TABLE papan(sistem TEXT, papan TEXT, hari TEXT, status TEXT, jumlah INT, PRIMARY KEY(sistem, papan));
     CREATE TABLE lowongan(link TEXT PRIMARY KEY, sistem TEXT, papan TEXT, judul TEXT, lokasi TEXT, remote INT, bentuk TEXT, posting TEXT, tenggat TEXT, isi TEXT, pertama TEXT, terakhir TEXT);

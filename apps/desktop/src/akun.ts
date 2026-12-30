@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { Pengguna, StatusAkun } from "@loker/core";
+import type { Pengguna, StatusAkun } from "@rolecub/core";
 import type { Brankas } from "./ai/ai";
 import { Galat } from "./galat";
 
@@ -72,12 +72,12 @@ export class Akun {
         if (req.method !== "GET" || tujuan.pathname !== "/" || (!kode && !tujuan.searchParams.has("gagal"))) return void res.writeHead(404).end();
         const jawab = (judul: string, isi: string) => res.writeHead(200, { "content-type": "text/html; charset=utf-8", connection: "close" }).end(halaman(judul, isi));
         if (!kode) {
-          jawab("Belum berhasil masuk", "Kembali ke Loker Radar, lalu coba lagi.");
+          jawab("Belum berhasil masuk", "Kembali ke Rolecub, lalu coba lagi.");
           return this.berhenti("Belum berhasil masuk. Coba lagi.");
         }
         void this.tukar(kode, rahasia).then(
-          () => jawab("Sudah masuk", "Halaman ini boleh ditutup. Lanjutkan di Loker Radar."),
-          (error: Error) => (jawab("Belum berhasil masuk", "Kembali ke Loker Radar, lalu coba lagi."), this.berhenti(error.message)),
+          () => jawab("Sudah masuk", "Halaman ini boleh ditutup. Lanjutkan di Rolecub."),
+          (error: Error) => (jawab("Belum berhasil masuk", "Kembali ke Rolecub, lalu coba lagi."), this.berhenti(error.message)),
         );
       });
       await new Promise<void>((selesai, gagal) => server.once("error", gagal).listen(0, "127.0.0.1", selesai));

@@ -1,9 +1,8 @@
-import { type Kriteria, type Lowongan, type StatusAi, type StatusLamar, TARGET_LAMARAN } from "@loker/core";
-import { Button, cn, Input } from "@loker/ui";
+import { type Kriteria, type Lowongan, type StatusAi, type StatusLamar, TARGET_LAMARAN } from "@rolecub/core";
+import { Button, cn, Input } from "@rolecub/ui";
 import { SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Gagal } from "./components";
-import { Maskot } from "./components/Maskot";
 import { Pengambilan } from "./components/Pengambilan";
 import { desktop } from "./desktop";
 import { BilahFormulir } from "./features/ai/BilahFormulir";
@@ -115,7 +114,10 @@ export default function App({ nama }: { nama?: string }) {
   return (
     <div className="mx-auto flex min-h-dvh max-w-6xl flex-col lg:px-6">
       <header className="z-10 flex flex-wrap items-center gap-x-2 gap-y-1 bg-white px-5 pt-3 lg:sticky lg:top-0 lg:h-14 lg:gap-x-3 lg:px-0 lg:pt-0">
-        <h1 className="mr-auto text-lg font-bold lg:mr-0">Loker Radar</h1>
+        <h1 className="mr-auto flex items-center gap-2 text-lg font-bold lg:mr-0">
+          <img src="/logo.svg" alt="" className="size-8" />
+          Rolecub
+        </h1>
         {baris && (
           <span className="text-[13px] text-muted max-sm:hidden">
             {baris.filter(terkirim).length}/{TARGET_LAMARAN} dilamar
@@ -178,7 +180,7 @@ export default function App({ nama }: { nama?: string }) {
             <Daftar data={tampil} dipilih={terpilih?.id} onBuka={buka} simpan={simpan} />
           ) : (
             <div className="flex flex-col items-center gap-4 px-6 py-16 text-center text-muted">
-              <Maskot className="w-24" />
+              <img src="/maskot.svg" alt="" className="w-24" />
               {belumDiatur ? "Isi dulu pekerjaan yang kamu cari." : baris.length ? "Tidak ada lowongan di saringan ini." : desktop ? "Belum ada lowongan. Yang ditemukan muncul di sini selama pengambilan berjalan." : "Belum ada lowongan yang cocok. Tambah judul atau wilayah di Kriteria."}
               {belumDiatur && <Button onClick={() => setBukaKriteria(true)}>Isi kriteria</Button>}
             </div>

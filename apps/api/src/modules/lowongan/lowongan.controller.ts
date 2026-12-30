@@ -1,4 +1,4 @@
-import type { Pengguna } from "@loker/core";
+import type { Pengguna } from "@rolecub/core";
 import type { Context } from "hono";
 import { ApiDoc, ApiTags, Body, Controller, Get, Injectable, Param, Post, RequireAuth, Singleton, Use, User } from "hono-forge";
 import { z } from "zod";

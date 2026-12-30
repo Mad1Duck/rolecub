@@ -1,4 +1,4 @@
-import type { Pertanyaan } from "@loker/core";
+import type { Pertanyaan } from "@rolecub/core";
 import { z } from "zod";
 
 const kolom = z.object({

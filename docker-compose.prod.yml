@@ -1,13 +1,13 @@
 # PRODUCTION: hanya service aplikasi. Postgres dan Redis disediakan infra bersama,
 # diisi lewat DATABASE_URL dan REDIS_URL di .env (lihat .env.production.example).
 # Nama service diberi awalan karena semua container di jaringan bersama bisa me-resolve-nya.
-name: loker
+name: rolecub
 
 services:
-  # Satu-satunya yang mem-build image API; loker-api memakai hasilnya.
-  loker-migrate:
+  # Satu-satunya yang mem-build image API; rolecub-api memakai hasilnya.
+  rolecub-migrate:
     build: { context: ., dockerfile: apps/api/Dockerfile, target: api }
-    image: loker-api
+    image: rolecub-api
     command: bun x drizzle-kit migrate --config drizzle.config.ts
     environment: &app-env
       NODE_ENV: production
@@ -19,8 +19,8 @@ services:
     networks: [default, infra]
     restart: "no"
 
-  loker-api:
-    image: loker-api
+  rolecub-api:
+    image: rolecub-api
     pull_policy: never
     environment:
       <<: *app-env
@@ -30,7 +30,7 @@ services:
       - "127.0.0.1:${API_PORT:-3131}:3000"
     networks: [default, infra]
     depends_on:
-      loker-migrate:
+      rolecub-migrate:
         condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "bun", "-e", "fetch('http://localhost:3000/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -40,7 +40,7 @@ services:
     restart: unless-stopped
 
   # Mengambil lowongan sekali sehari. Kalau terputus deployment, dilanjutkan dari data yang sudah terunduh.
-  loker-pekerja:
+  rolecub-pekerja:
     build: { context: ., dockerfile: apps/api/Dockerfile, target: pekerja }
     environment:
       <<: *app-env
@@ -49,21 +49,21 @@ services:
       - radar_data:/app/apps/radar/data
     networks: [default, infra]
     depends_on:
-      loker-migrate:
+      rolecub-migrate:
         condition: service_completed_successfully
     restart: unless-stopped
 
-  loker-web:
+  rolecub-web:
     build: { context: ., dockerfile: apps/web/Dockerfile }
     environment:
-      API_UPSTREAM: http://loker-api:3000
+      API_UPSTREAM: http://rolecub-api:3000
       TRUSTED_PROXY: ${TRUSTED_PROXY:-172.16.0.0/12}
       REAL_IP_HEADER: ${REAL_IP_HEADER:-X-Forwarded-For}
     ports:
       - "127.0.0.1:${WEB_PORT:-3130}:80"
     networks: [default, infra]
     depends_on:
-      - loker-api
+      - rolecub-api
     restart: unless-stopped
 
 volumes:

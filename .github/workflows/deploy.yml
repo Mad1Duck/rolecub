@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: loker-apps-deploy
+  group: rolecub-apps-deploy
   cancel-in-progress: true
 
 jobs:
@@ -21,17 +21,17 @@ jobs:
         with:
           clean: true
 
-      # .env disimpan di ~/apps/loker/.env pada mesin runner, tidak pernah di-commit.
+      # .env disimpan di ~/apps/rolecub/.env pada mesin runner, tidak pernah di-commit.
       # Daftar isinya ada di .env.production.example.
       - name: Inject .env
-        run: cp "$HOME/apps/loker/.env" .env
+        run: cp "$HOME/apps/rolecub/.env" .env
 
       - name: Build images
         run: docker compose -f docker-compose.prod.yml build
 
       # `up -d` juga menjalankannya, tapi dijalankan sendiri supaya gagalnya cepat terlihat
       - name: Run DB migrations
-        run: docker compose -f docker-compose.prod.yml run --rm --no-deps loker-migrate
+        run: docker compose -f docker-compose.prod.yml run --rm --no-deps rolecub-migrate
 
       - name: Deploy containers
         run: docker compose -f docker-compose.prod.yml up -d --remove-orphans

@@ -26,12 +26,12 @@ while (queue.length) {
   if (!folder || seen.has(folder) || name.startsWith("@types/")) continue;
   const info = read(folder);
   const file = fs.readdirSync(folder).find((item) => /^(licen[cs]e|copying)/i.test(item));
-  if (!file && !name.startsWith("@loker/")) missing.push(info.name);
+  if (!file && !name.startsWith("@rolecub/")) missing.push(info.name);
   const license = typeof info.license === "string" ? info.license : info.license?.type ?? "tidak disebutkan";
   const author = typeof info.author === "string" ? info.author : info.author?.name ?? "";
   // paket milik repo ini sendiri tidak perlu dicantumkan, tetapi pustakanya ikut
-  if (!name.startsWith("@loker/")) seen.set(folder, `${info.name} ${info.version} (${license})\n\n${file ? fs.readFileSync(path.join(folder, file), "utf-8").trim() : `Paketnya tidak menyertakan teks lisensi. ${author}`.trim()}`);
+  if (!name.startsWith("@rolecub/")) seen.set(folder, `${info.name} ${info.version} (${license})\n\n${file ? fs.readFileSync(path.join(folder, file), "utf-8").trim() : `Paketnya tidak menyertakan teks lisensi. ${author}`.trim()}`);
   queue.push(...Object.keys(info.dependencies ?? {}).map((next) => [next, folder]));
 }
-fs.writeFileSync("dist/licenses.txt", `Loker Radar memakai pustaka berikut.\n\n${[...seen.values()].sort().join(`\n\n${"-".repeat(70)}\n\n`)}\n`);
+fs.writeFileSync("dist/licenses.txt", `Rolecub memakai pustaka berikut.\n\n${[...seen.values()].sort().join(`\n\n${"-".repeat(70)}\n\n`)}\n`);
 console.log(`${seen.size} lisensi${missing.length ? `; tanpa berkas lisensi: ${missing.join(", ")}` : ""}`);

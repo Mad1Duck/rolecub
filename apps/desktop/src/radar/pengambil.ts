@@ -1,7 +1,7 @@
 /** Mengambil lowongan dari sampel perusahaan dan menyimpan yang lolos saringan sedikit demi sedikit. Yang terputus dilanjutkan pada hari yang sama. */
 import { createHash } from "node:crypto";
 import { type Db, kode, transaksi } from "../db";
-import type { Kriteria } from "@loker/core";
+import type { Kriteria } from "@rolecub/core";
 import { gantiHasil, saringKe } from "./kriteria";
 import { API, daftar, folderIndeks, type Kemajuan, lengkapi, type Papan, UA } from "./papan";
 import { type Mentah, rapikan } from "./seragam";

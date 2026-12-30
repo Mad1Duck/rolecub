@@ -4,8 +4,8 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { hariIni } from "@loker/core";
-import type { Kriteria } from "@loker/core/kriteria";
+import { hariIni } from "@rolecub/core";
+import type { Kriteria } from "@rolecub/core/kriteria";
 import { eq, inArray, like, TransactionRollbackError } from "drizzle-orm";
 import { Queue } from "bullmq";
 import { websocket } from "hono/bun";
@@ -60,10 +60,10 @@ const kuki = (res: Response, nama: string) => res.headers.getSetCookie().find((k
 async function lewatUji(nama: string, tujuan = "") {
   const mulai = await minta(`/v1/akun/masuk${tujuan}`);
   expect(mulai.headers.get("location")).toBe("/api/v1/akun/uji");
-  return minta("/v1/akun/uji", { method: "POST", headers: { cookie: kuki(mulai, "loker_masuk")!, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ nama: `${tanda} ${nama}` }).toString() });
+  return minta("/v1/akun/uji", { method: "POST", headers: { cookie: kuki(mulai, "rolecub_masuk")!, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ nama: `${tanda} ${nama}` }).toString() });
 }
 async function masuk(nama: string) {
-  return kuki(await lewatUji(nama), "loker_sesi")!.split("=")[1]!;
+  return kuki(await lewatUji(nama), "rolecub_sesi")!.split("=")[1]!;
 }
 
 let ana = "";
@@ -97,7 +97,7 @@ test("tanpa login semua data ditolak", async () => {
 
 test("masuk lewat web: nama yang sama akun yang sama, keluar mematikan sesinya", async () => {
   const lagi = await masuk("Ana");
-  const saya = (token: string) => panggil("/v1/akun/saya", "GET", { headers: { cookie: `loker_sesi=${token}` } });
+  const saya = (token: string) => panggil("/v1/akun/saya", "GET", { headers: { cookie: `rolecub_sesi=${token}` } });
   const { data } = await saya(ana);
   expect(data.nama).toBe(`${tanda} Ana`);
   expect((await saya(lagi)).data).toEqual(data);
@@ -150,24 +150,24 @@ test("masuk dengan Google: state dan penerima tokennya diperiksa", async () => {
   }) as unknown as typeof fetch;
   const coba = async (ubah: object = {}, state?: string) => {
     klaim = { iss: "https://accounts.google.com", aud: "klien", exp: Date.now() / 1000 + 60, sub: `google-${tanda}`, name: "Citra", ...ubah };
-    const mulai = await minta("/v1/akun/masuk", { headers: { "x-forwarded-proto": "https", host: "loker.test" } });
+    const mulai = await minta("/v1/akun/masuk", { headers: { "x-forwarded-proto": "https", host: "rolecub.test" } });
     const google = new URL(mulai.headers.get("location")!);
     expect(google.host).toBe("accounts.google.com");
-    expect(google.searchParams.get("redirect_uri")).toBe("https://loker.test/api/v1/akun/google/callback");
+    expect(google.searchParams.get("redirect_uri")).toBe("https://rolecub.test/api/v1/akun/google/callback");
     expect(mulai.headers.getSetCookie()[0]).toContain("Secure");
-    return minta(`/v1/akun/google/callback?code=abc&state=${state ?? google.searchParams.get("state")}`, { headers: { cookie: kuki(mulai, "loker_masuk")!, "x-forwarded-proto": "https", host: "loker.test" } });
+    return minta(`/v1/akun/google/callback?code=abc&state=${state ?? google.searchParams.get("state")}`, { headers: { cookie: kuki(mulai, "rolecub_masuk")!, "x-forwarded-proto": "https", host: "rolecub.test" } });
   };
   const berhasil = await coba();
   expect(berhasil.headers.get("location")).toBe("/");
-  expect(kiriman[0]!.get("redirect_uri")).toBe("https://loker.test/api/v1/akun/google/callback");
-  expect((await panggil("/v1/akun/saya", "GET", { headers: { cookie: kuki(berhasil, "loker_sesi")! } })).data.nama).toBe("Citra");
+  expect(kiriman[0]!.get("redirect_uri")).toBe("https://rolecub.test/api/v1/akun/google/callback");
+  expect((await panggil("/v1/akun/saya", "GET", { headers: { cookie: kuki(berhasil, "rolecub_sesi")! } })).data.nama).toBe("Citra");
 
   expect((await coba({}, "state-orang-lain")).headers.get("location")).toBe("/?masuk=gagal");
   expect(kiriman).toHaveLength(1);
   for (const salah of [{ aud: "aplikasi-lain" }, { iss: "https://jahat.test" }, { exp: 1 }]) {
     const res = await coba(salah);
     expect(res.headers.get("location")).toBe("/?masuk=gagal");
-    expect(kuki(res, "loker_sesi")).toBeUndefined();
+    expect(kuki(res, "rolecub_sesi")).toBeUndefined();
   }
 });
 
@@ -226,7 +226,7 @@ test("permintaan yang salah ditolak", async () => {
   expect((await panggil(`/v1/lamaran/${id[0]}`, "PUT", { token: ana, body: { tahap: "ngawur" } })).status).toBe(400);
   expect((await panggil("/v1/lamaran/tidak-ada", "PUT", { token: ana, body: { tahap: "dilamar" } })).status).toBe(404);
   expect((await panggil("/v1/lowongan/tidak-ada", "GET", { token: ana })).status).toBe(404);
-  for (const origin of ["https://jahat.test", "null"]) expect((await panggil(`/v1/lamaran/${id[0]}`, "PUT", { headers: { cookie: `loker_sesi=${ana}`, origin }, body: { tahap: "dilamar" } })).status).toBe(403);
+  for (const origin of ["https://jahat.test", "null"]) expect((await panggil(`/v1/lamaran/${id[0]}`, "PUT", { headers: { cookie: `rolecub_sesi=${ana}`, origin }, body: { tahap: "dilamar" } })).status).toBe(403);
 });
 
 test("percobaan masuk dibatasi per alamat", async () => {

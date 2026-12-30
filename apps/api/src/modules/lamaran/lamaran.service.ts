@@ -1,4 +1,4 @@
-import { hariIni, type Lamaran, type Tahap, tanggalLamar } from "@loker/core";
+import { hariIni, type Lamaran, type Tahap, tanggalLamar } from "@rolecub/core";
 import { and, eq } from "drizzle-orm";
 import { HttpException, Injectable, Singleton } from "hono-forge";
 import { DB, type Db } from "@app/config/tokens";

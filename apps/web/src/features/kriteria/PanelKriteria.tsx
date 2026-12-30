@@ -1,5 +1,5 @@
-import { BENTUK, type Bentuk, type Kriteria, type Pencarian, UMUR_MAKS } from "@loker/core";
-import { api, Button, cn, Input, isian } from "@loker/ui";
+import { BENTUK, type Bentuk, type Kriteria, type Pencarian, UMUR_MAKS } from "@rolecub/core";
+import { api, Button, cn, Input, isian } from "@rolecub/ui";
 import { Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { Galat } from "@/components";

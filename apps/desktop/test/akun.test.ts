@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
-import type { Kriteria, Pengguna } from "@loker/core";
+import type { Kriteria, Pengguna } from "@rolecub/core";
 import { Akun, GalatServer, type Minta } from "../src/akun";
 import { bukaDb, type Db, kode, setelan } from "../src/db";
 import { daftar, hapusLamaran, simpanLamaran } from "../src/lowongan";
@@ -14,7 +14,7 @@ import { bacaKriteria, tulisKriteria } from "../src/radar/kriteria";
 import { bawaData, Sinkron } from "../src/sinkron";
 
 const folder = (t: TestContext) => {
-  const f = fs.mkdtempSync(path.join(os.tmpdir(), "loker-uji-"));
+  const f = fs.mkdtempSync(path.join(os.tmpdir(), "rolecub-uji-"));
   t.after(() => fs.rmSync(f, { recursive: true }));
   return f;
 };
@@ -250,7 +250,7 @@ test("data tanpa akun dibawa ke akun pertama, lalu dikirim; aslinya utuh", async
   setelan.tulis(lokal, "radar_selesai", "1");
   setelan.tulis(lokal, "kunci_claude", "terkunci");
 
-  const berkas = path.join(folder(t), "loker.db");
+  const berkas = path.join(folder(t), "rolecub.db");
   bawaData(lokal, berkas);
   const db = bukaDb(berkas);
   assert.equal((db.prepare("SELECT teks FROM cv").get() as any).teks, "TEKS");

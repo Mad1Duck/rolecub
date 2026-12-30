@@ -1,5 +1,5 @@
-import { type StatusLamar, TINGGI_BILAH } from "@loker/core";
-import { api, Button } from "@loker/ui";
+import { type StatusLamar, TINGGI_BILAH } from "@rolecub/core";
+import { api, Button } from "@rolecub/ui";
 import { ArrowLeft } from "lucide-react";
 import { useEffect } from "react";
 import { attempt } from "@/useLoad";

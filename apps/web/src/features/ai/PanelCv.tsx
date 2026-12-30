@@ -1,5 +1,5 @@
-import { CV_MAKS_MB, FAKTA_MAKS, type StatusAi, TEKS_CV_MAKS } from "@loker/core";
-import { api, Button, cn, Input, isian } from "@loker/ui";
+import { CV_MAKS_MB, FAKTA_MAKS, type StatusAi, TEKS_CV_MAKS } from "@rolecub/core";
+import { api, Button, cn, Input, isian } from "@rolecub/ui";
 import { FileText, KeyRound } from "lucide-react";
 import { useRef, useState } from "react";
 import { Galat } from "@/components";

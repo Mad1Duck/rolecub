@@ -1,5 +1,5 @@
 # DEVELOPMENT: semuanya lokal. Tanpa GOOGLE_* siapa pun bisa masuk lewat login uji, jadi jangan buka port-nya ke luar 127.0.0.1.
-name: loker-radar
+name: rolecub
 
 services:
   postgres:
@@ -7,13 +7,13 @@ services:
     environment:
       POSTGRES_USER: app
       POSTGRES_PASSWORD: app
-      POSTGRES_DB: loker
+      POSTGRES_DB: rolecub
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5436}:5432"
     volumes:
-      - loker_pg_data:/var/lib/postgresql/data
+      - rolecub_pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U app -d loker"]
+      test: ["CMD-SHELL", "pg_isready -U app -d rolecub"]
       interval: 3s
       timeout: 5s
       retries: 10
@@ -26,7 +26,7 @@ services:
     ports:
       - "127.0.0.1:${REDIS_PORT:-6386}:6379"
     volumes:
-      - loker_redis_data:/data
+      - rolecub_redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 3s
@@ -41,7 +41,7 @@ services:
       NODE_ENV: development
       HOST: 0.0.0.0
       PORT: 3000
-      DATABASE_URL: postgresql://app:app@postgres:5432/loker
+      DATABASE_URL: postgresql://app:app@postgres:5432/rolecub
       REDIS_URL: redis://redis:6379
       LOG_REQUESTS: ${LOG_REQUESTS:-true}
     depends_on:
@@ -69,7 +69,7 @@ services:
       RADAR_OTOMATIS: ${RADAR_OTOMATIS:-true}
       RADAR_JADWAL: ${RADAR_JADWAL:-0 6 * * *}
     volumes:
-      - loker_radar_data:/app/apps/radar/data
+      - rolecub_radar_data:/app/apps/radar/data
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -86,6 +86,6 @@ services:
     restart: unless-stopped
 
 volumes:
-  loker_pg_data:
-  loker_redis_data:
-  loker_radar_data:
+  rolecub_pg_data:
+  rolecub_redis_data:
+  rolecub_radar_data:

@@ -5,5 +5,5 @@ export default defineConfig({
   dialect: "postgresql",
   schema: "./src/infra/database/schema.ts",
   out: "./drizzle",
-  dbCredentials: { url: process.env.DATABASE_URL ?? "postgresql://app:app@localhost:5436/loker" },
+  dbCredentials: { url: process.env.DATABASE_URL ?? "postgresql://app:app@localhost:5436/rolecub" },
 });

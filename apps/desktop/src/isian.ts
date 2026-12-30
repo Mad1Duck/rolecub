@@ -1,5 +1,5 @@
 /** Mengisi formulir perusahaan. Dijalankan di dalam halamannya, dan tidak pernah menekan tombol kirim. */
-import type { Draf } from "@loker/core";
+import type { Draf } from "@rolecub/core";
 import type { Kontak } from "./ai/claude";
 
 /** `kolom` = id atau name kolomnya. */

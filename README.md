@@ -1,4 +1,6 @@
-# Loker Radar
+# Rolecub
+
+> Temukan peranmu. Lamar dengan berani.
 
 Mencari lowongan remote dari Greenhouse, Lever, dan Ashby, menyaringnya menurut kriteria tiap orang, dan mencatat lamarannya.
 
@@ -11,6 +13,8 @@ Monorepo Bun:
 | `apps/api` | Server (Hono + hono-forge + Drizzle + Postgres + BullMQ): akun, kriteria, lamaran, dan lowongan bersama. |
 | `apps/radar` | Pengambil lowongan di server (Python). |
 | `packages/core`, `packages/ui` | Aturan dan tipe bersama; gaya dan komponen bersama. |
+
+Namanya dari *role* (peran) dan *cub* (anak singa): setiap singa pernah jadi anak singa. Mulai dari kecil, temukan peranmu, lalu tumbuh berani. Logonya singa bergaris (`apps/web/public/logo.svg`); maskot anak singa (`maskot.svg`) hanya tampil saat daftar kosong.
 
 ## Apa yang disimpan di mana
 
@@ -35,10 +39,10 @@ bun run dist     # pemasang Windows di release/
 Alamat server akun ditetapkan saat dibangun. Kosong = tombol akunnya tidak ada.
 
 ```sh
-LOKER_SERVER=https://loker.example.com bun run dist
+ROLECUB_SERVER=https://rolecub.example.com bun run dist
 ```
 
-- Data di `%APPDATA%\Loker Radar`: `loker.db` (SQLite), `indeks/` (daftar perusahaan), `akun.json`, dan `akun/<id>/loker.db` untuk tiap akun. `LOKER_DATA` memakai folder lain, untuk mencoba tanpa menyentuh data asli.
+- Data di `%APPDATA%\Rolecub`: `rolecub.db` (SQLite), `indeks/` (daftar perusahaan), `akun.json`, dan `akun/<id>/rolecub.db` untuk tiap akun. `ROLECUB_DATA` memakai folder lain, untuk mencoba tanpa menyentuh data asli.
 - Akun pertama yang masuk membawa salinan data yang dipakai tanpa akun. Keluar mengembalikan ke data tanpa akun.
 - Tanpa akun, lowongan diambil `src/radar` di proses terpisah, tiap pukul 06.00 WIB selama aplikasi menyala atau ada di baki. Dengan akun, `src/sinkron.ts` menyamakan dengan server tiap 30 menit. Perubahan tanpa internet dikirim begitu tersambung.
 - API key Claude dan token akun dikunci dengan `safeStorage` (akun Windows). Halaman hanya menerima empat karakter terakhir API key.
@@ -85,7 +89,7 @@ Dikerjakan proses terpisah, **pekerja** (`apps/api/src/pekerja.ts`), lewat antre
 
 - Yang disimpan semua lowongan remote berumur paling lama 60 hari. Yang cocok untuk tiap orang dihitung saat diminta, jadi mengubah kriteria langsung terlihat.
 - Masuk ke database tiap 60 perusahaan. Yang tidak terlihat 30 hari dihapus, kecuali ada yang melacaknya.
-- Sampelnya `jumlah_papan` perusahaan, dipilih acak tetapi tetap menurut `benih` di `apps/radar/loker.toml`. Kriteria di berkas itu hanya untuk menjalankan `radar.py` sendiri.
+- Sampelnya `jumlah_papan` perusahaan, dipilih acak tetapi tetap menurut `benih` di `apps/radar/rolecub.toml`. Kriteria di berkas itu hanya untuk menjalankan `radar.py` sendiri.
 - Pengambilan yang terputus dilanjutkan. Yang terulang paling banyak satu halaman indeks atau 60 perusahaan.
 
 ## Deploy
@@ -93,7 +97,7 @@ Dikerjakan proses terpisah, **pekerja** (`apps/api/src/pekerja.ts`), lewat antre
 `docker-compose.prod.yml` hanya berisi aplikasinya; Postgres dan Redis dari infra bersama di jaringan `INFRA_NETWORK`.
 
 1. Buat database dan penggunanya di Postgres bersama.
-2. Di mesin runner, isi `~/apps/loker/.env` menurut `.env.production.example`.
-3. Arahkan domain (HTTPS) ke `loker-web:80`.
+2. Di mesin runner, isi `~/apps/rolecub/.env` menurut `.env.production.example`.
+3. Arahkan domain (HTTPS) ke `rolecub-web:80`.
 4. Push ke `development`: `.github/workflows/deploy.yml` membangun, memigrasi, dan menyalakannya. Manual: `bun run docker:prod`.
-5. Bangun ulang aplikasi desktop dengan `LOKER_SERVER` berisi domain itu.
+5. Bangun ulang aplikasi desktop dengan `ROLECUB_SERVER` berisi domain itu.

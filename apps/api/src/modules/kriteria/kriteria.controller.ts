@@ -1,5 +1,5 @@
-import type { Pengguna } from "@loker/core";
-import { type Kriteria, kriteriaSchema } from "@loker/core/kriteria";
+import type { Pengguna } from "@rolecub/core";
+import { type Kriteria, kriteriaSchema } from "@rolecub/core/kriteria";
 import type { Context } from "hono";
 import { ApiDoc, ApiTags, Body, Controller, Get, Injectable, Put, RequireAuth, Singleton, Use, User } from "hono-forge";
 import { sameOrigin } from "@app/shared/same-origin";

@@ -1,5 +1,5 @@
-import { type Lowongan, NAMA_STATUS, NAMA_TAHAP, umurHari } from "@loker/core";
-import { Button, cn } from "@loker/ui";
+import { type Lowongan, NAMA_STATUS, NAMA_TAHAP, umurHari } from "@rolecub/core";
+import { Button, cn } from "@rolecub/ui";
 
 const lencana = "inline-block rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap";
 

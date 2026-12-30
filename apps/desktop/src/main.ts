@@ -1,8 +1,8 @@
-/** Proses utama Electron. Halamannya memanggil app.ts lewat app://loker, jadi tidak ada port yang dibuka. */
+/** Proses utama Electron. Halamannya memanggil app.ts lewat app://rolecub, jadi tidak ada port yang dibuka. */
 import fs from "node:fs";
 import path from "node:path";
 import { app, BrowserWindow, dialog, Menu, powerMonitor, protocol, safeStorage, session, shell, Tray, utilityProcess } from "electron";
-import type { Pengguna } from "@loker/core";
+import type { Pengguna } from "@rolecub/core";
 import { Ai, type Brankas } from "./ai/ai";
 import { Akun } from "./akun";
 import { buatApp } from "./app";
@@ -14,8 +14,8 @@ import { type Jalankan, Radar } from "./radar/radar";
 import { bawaData, Sinkron } from "./sinkron";
 
 /** Alamat server akun, ditetapkan saat aplikasi dibangun (scripts/build.mjs). Kosong = tanpa akun. */
-const SERVER = (process.env.LOKER_SERVER ?? process.env.LOKER_SERVER_BAWAAN ?? "").replace(/\/+$/, "");
-const ASAL = "app://loker";
+const SERVER = (process.env.ROLECUB_SERVER ?? process.env.ROLECUB_SERVER_BAWAAN ?? "").replace(/\/+$/, "");
+const ASAL = "app://rolecub";
 const PERIKSA_JADWAL = 5 * 60_000;
 const WEB = path.join(__dirname, "web");
 const IKON = path.join(__dirname, "ikon.png");
@@ -23,7 +23,7 @@ const JENIS: Record<string, string> = { ".html": "text/html; charset=utf-8", ".j
 const CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
 
 // untuk mencoba aplikasi tanpa menyentuh data sungguhan
-if (process.env.LOKER_DATA) app.setPath("userData", path.resolve(process.env.LOKER_DATA));
+if (process.env.ROLECUB_DATA) app.setPath("userData", path.resolve(process.env.ROLECUB_DATA));
 protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
 let jendela: BrowserWindow | undefined;
@@ -40,7 +40,7 @@ function halaman(alamat: string) {
 const brankas: Brankas = { kunci: (teks) => safeStorage.encryptStringAsync(teks), buka: async (isi) => (await safeStorage.decryptStringAsync(isi)).result };
 
 const ambil = (folder: string): Jalankan => (hari, terima) => {
-  const proses = utilityProcess.fork(path.join(__dirname, "radar.cjs"), [], { serviceName: "Loker Radar - pengambil" });
+  const proses = utilityProcess.fork(path.join(__dirname, "radar.cjs"), [], { serviceName: "Rolecub - pengambil" });
   let selesai = false;
   proses.on("message", (pesan: PesanRadar) => {
     terima(pesan);
@@ -67,10 +67,10 @@ function tutupDb(db: Db) {
 function bukaProfil(akun: Akun, siapa: Pengguna | null) {
   const pusat = app.getPath("userData");
   const folder = siapa ? folderAkun(siapa) : pusat;
-  const berkas = path.join(folder, "loker.db");
+  const berkas = path.join(folder, "rolecub.db");
   fs.mkdirSync(siapa ? folder : path.join(folder, "indeks"), { recursive: true });
   if (siapa && !fs.existsSync(berkas)) {
-    const lokal = bukaDb(path.join(pusat, "loker.db"));
+    const lokal = bukaDb(path.join(pusat, "rolecub.db"));
     if (!setelan.baca(lokal, "sudah_dibawa")) {
       bawaData(lokal, berkas);
       setelan.tulis(lokal, "sudah_dibawa", siapa.id);
@@ -133,7 +133,7 @@ function mulai() {
 
   protocol.handle("app", (request) => {
     const { host, pathname } = new URL(request.url);
-    if (host !== "loker") return new Response(null, { status: 404 });
+    if (host !== "rolecub") return new Response(null, { status: 404 });
     return pathname.startsWith("/api/") ? profil.server.fetch(request) : halaman(request.url);
   });
   session.defaultSession.setPermissionRequestHandler((_isi, izin, jawab) => jawab(izin === "clipboard-sanitized-write"));
@@ -166,7 +166,7 @@ function mulai() {
       baru.hide();
       if (!setelan.baca(profil.db, "sudah_diberi_tahu_baki")) {
         setelan.tulis(profil.db, "sudah_diberi_tahu_baki", "ya");
-        baki?.displayBalloon({ title: "Loker Radar tetap menyala", content: "Lowongan tetap diperbarui setiap hari. Untuk menutupnya, klik kanan ikon ini lalu pilih Keluar." });
+        baki?.displayBalloon({ title: "Rolecub tetap menyala", content: "Lowongan tetap diperbarui setiap hari. Untuk menutupnya, klik kanan ikon ini lalu pilih Keluar." });
       }
     });
     baru.on("closed", () => (jendela = undefined));
@@ -174,11 +174,11 @@ function mulai() {
   }
 
   baki = new Tray(IKON);
-  baki.setToolTip("Loker Radar");
+  baki.setToolTip("Rolecub");
   const susunMenu = () =>
     baki!.setContextMenu(
       Menu.buildFromTemplate([
-        { label: "Buka Loker Radar", click: tampilkan },
+        { label: "Buka Rolecub", click: tampilkan },
         { label: "Nyalakan saat masuk Windows", type: "checkbox", checked: app.getLoginItemSettings({ args: ["--tersembunyi"] }).openAtLogin, enabled: app.isPackaged, click: ({ checked }) => app.setLoginItemSettings({ openAtLogin: checked, args: ["--tersembunyi"] }) },
         { type: "separator" },
         { label: "Keluar", click: () => app.quit() },
@@ -206,7 +206,7 @@ else {
   app.on("window-all-closed", () => {});
   if (process.platform !== "darwin") Menu.setApplicationMenu(null);
   app.whenReady().then(mulai).catch((error: Error) => {
-    dialog.showErrorBox("Loker Radar tidak bisa dibuka", error.message);
+    dialog.showErrorBox("Rolecub tidak bisa dibuka", error.message);
     keluar = true;
     app.quit();
   });

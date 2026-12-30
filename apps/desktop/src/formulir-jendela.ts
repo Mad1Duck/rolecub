@@ -1,7 +1,7 @@
 /** Formulir asli perusahaan, ditampilkan di dalam jendela aplikasi. Terpisah dari aplikasinya: sesi sendiri, tanpa jembatan. */
 import fs from "node:fs";
 import path from "node:path";
-import { type StatusLamar, TINGGI_BILAH } from "@loker/core";
+import { type StatusLamar, TINGGI_BILAH } from "@rolecub/core";
 import { type BrowserWindow, session, shell, WebContentsView } from "electron";
 import type { Ai } from "./ai/ai";
 import { alamatFormulir } from "./ai/formulir";

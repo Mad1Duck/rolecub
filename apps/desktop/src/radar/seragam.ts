@@ -1,5 +1,5 @@
-/** Menyeragamkan lowongan dari tiap sistem. Saringannya di @loker/core. */
-import { ada, type Bentuk, kata } from "@loker/core";
+/** Menyeragamkan lowongan dari tiap sistem. Saringannya di @rolecub/core. */
+import { ada, type Bentuk, kata } from "@rolecub/core";
 import { decodeHTML } from "entities";
 import type { Sistem } from "./papan";
 

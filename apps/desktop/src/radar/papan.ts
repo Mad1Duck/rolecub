@@ -12,7 +12,7 @@ export const API = {
 export type Sistem = keyof typeof API;
 export type Papan = readonly [sistem: Sistem, nama: string];
 
-export const UA = { "User-Agent": "loker-riset/1.0" };
+export const UA = { "User-Agent": "rolecub/1.0" };
 const SITUS: Record<string, Sistem> = {
   "boards.greenhouse.io": "greenhouse",
   "job-boards.greenhouse.io": "greenhouse",

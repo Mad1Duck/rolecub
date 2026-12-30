@@ -1,4 +1,4 @@
-import { hariIni } from "@loker/core";
+import { hariIni } from "@rolecub/core";
 import { DelayedError, type Job, Worker } from "bullmq";
 import { desc } from "drizzle-orm";
 import { Injectable, type OnDestroy, type OnInit, Singleton } from "hono-forge";

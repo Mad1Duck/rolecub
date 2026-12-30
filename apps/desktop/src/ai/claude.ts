@@ -4,7 +4,7 @@
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import type { Jawaban, Pertanyaan } from "@loker/core";
+import type { Jawaban, Pertanyaan } from "@rolecub/core";
 import { z } from "zod";
 
 export const MODEL = "claude-opus-5-6";

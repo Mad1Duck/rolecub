@@ -1,4 +1,4 @@
-import type { Pengguna } from "@loker/core";
+import type { Pengguna } from "@rolecub/core";
 import type { Context } from "hono";
 import { deleteCookie, setCookie } from "hono/cookie";
 import { ApiDoc, ApiTags, Body, Controller, Cookie, Delete, Get, Headers, HttpException, Injectable, Post, Public, RateLimit, RequireAuth, Singleton, Use, User, ValidatedQuery } from "hono-forge";
@@ -18,7 +18,7 @@ const tukarSchema = z.object({ kode: z.string().max(100), rahasia: z.string().ma
 const alurSchema = tujuanSchema.extend({ state: z.string() });
 type Alur = z.infer<typeof alurSchema>;
 
-const KUKI_ALUR = "loker_masuk";
+const KUKI_ALUR = "rolecub_masuk";
 const https = (c: Context) => Headers(c, "x-forwarded-proto") === "https";
 const kuki = (c: Context, umur: number) => ({ httpOnly: true, sameSite: "Lax", secure: https(c), path: "/", maxAge: umur }) as const;
 /** Google hanya menerima alamat yang terdaftar di Console, jadi Host palsu tidak bisa membelokkan. */

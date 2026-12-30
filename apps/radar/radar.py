@@ -1,12 +1,12 @@
-"""Loker Radar tahap 1: ambil lowongan dari papan perusahaan, saring tanpa AI, hitung jumlahnya.
+"""Rolecub tahap 1: ambil lowongan dari papan perusahaan, saring tanpa AI, hitung jumlahnya.
 
 python radar.py            lengkapi daftar papan sambil mengambil lowongan, lalu tampilkan hasil
-python radar.py --lokal    saring ulang data tersimpan, tanpa internet (setelah mengubah loker.toml)
+python radar.py --lokal    saring ulang data tersimpan, tanpa internet (setelah mengubah rolecub.toml)
 python radar.py --json --hari 2026-12-30    dipakai pekerja: tiap baris keluaran satu JSON (kemajuan, hasil, akhir, selesai)
 
 --json mengirim semua lowongan remote yang masih baru, karena tiap pengguna punya kriterianya sendiri; server yang menyaring.
 
-Semua kriteria ada di loker.toml. Hasil: data/loker.db, dan data/hasil.csv bila tanpa --json.
+Semua kriteria ada di rolecub.toml. Hasil: data/rolecub.db, dan data/hasil.csv bila tanpa --json.
 Bisa dihentikan kapan saja; pemanggilan berikutnya dengan hari yang sama melanjutkan yang belum.
 """
 import argparse
@@ -31,7 +31,7 @@ from pathlib import Path
 import papan
 from papan import DATA, GALAT, UA
 
-ATUR = Path(__file__).parent / "loker.toml"
+ATUR = Path(__file__).parent / "rolecub.toml"
 API = {"greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs?content=true",
        "lever": "https://api.lever.co/v0/postings/{}?mode=json",
        "lever-eu": "https://api.eu.lever.co/v0/postings/{}?mode=json",
@@ -334,7 +334,7 @@ def main():
     a = ap.parse_args()
     atur, hari = baca_atur(a.atur), a.hari.isoformat()
     DATA.mkdir(exist_ok=True)
-    db = buka_db(DATA / "loker.db")
+    db = buka_db(DATA / "rolecub.db")
 
     def lapor(x):
         if a.json:

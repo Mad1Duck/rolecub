@@ -1,6 +1,6 @@
-/** Alamat yang dipanggil halaman, sama dengan versi server. Dipasang di app://loker, jadi tidak ada port yang dibuka. */
-import { CV_MAKS_MB, FAKTA_MAKS, type StatusLamar, TAHAP, TEKS_CV_MAKS } from "@loker/core";
-import { kriteriaSchema } from "@loker/core/kriteria";
+/** Alamat yang dipanggil halaman, sama dengan versi server. Dipasang di app://rolecub, jadi tidak ada port yang dibuka. */
+import { CV_MAKS_MB, FAKTA_MAKS, type StatusLamar, TAHAP, TEKS_CV_MAKS } from "@rolecub/core";
+import { kriteriaSchema } from "@rolecub/core/kriteria";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import type { Ai } from "./ai/ai";

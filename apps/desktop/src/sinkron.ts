@@ -1,8 +1,8 @@
 /** Data akun di laptop ini disamakan dengan server: lamaran dikirim, lalu kriteria dan lowongan diambil. Tanpa internet, data terakhir tetap bisa dipakai. */
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
-import type { IsiLowongan, Kriteria, Lamaran, LowonganServer, StatusRadar } from "@loker/core";
-import { linkAman } from "@loker/core";
+import type { IsiLowongan, Kriteria, Lamaran, LowonganServer, StatusRadar } from "@rolecub/core";
+import { linkAman } from "@rolecub/core";
 import { GalatServer, type Minta } from "./akun";
 import { bukaDb, type Db, setelan, transaksi } from "./db";
 import { Galat } from "./galat";

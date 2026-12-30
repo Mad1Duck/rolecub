@@ -1,5 +1,5 @@
-import { type StatusRadar } from "@loker/core";
-import { api, Button } from "@loker/ui";
+import { type StatusRadar } from "@rolecub/core";
+import { api, Button } from "@rolecub/ui";
 import { RefreshCw } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { desktop } from "@/desktop";

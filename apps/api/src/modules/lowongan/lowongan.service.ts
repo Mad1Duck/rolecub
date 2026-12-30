@@ -1,4 +1,4 @@
-import { type DetailLowongan, hariIni, type IsiLowongan, type Lamaran, type LowonganServer, saringSemua } from "@loker/core";
+import { type DetailLowongan, hariIni, type IsiLowongan, type Lamaran, type LowonganServer, saringSemua } from "@rolecub/core";
 import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { HttpException, Injectable, Singleton } from "hono-forge";
 import { DB, type Db } from "@app/config/tokens";

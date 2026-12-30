@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "loker-radar",
+      "name": "rolecub",
       "devDependencies": {
         "turbo": "^2.0.9",
         "typescript": "^5.7.2",
@@ -13,7 +13,7 @@
       "name": "api",
       "version": "1.0.0",
       "dependencies": {
-        "@loker/core": "workspace:*",
+        "@rolecub/core": "workspace:*",
         "bullmq": "^5.0.0",
         "dotenv": "^16.4.7",
         "drizzle-orm": "^0.45.2",
@@ -30,11 +30,11 @@
       },
     },
     "apps/desktop": {
-      "name": "loker-radar-desktop",
+      "name": "rolecub-desktop",
       "version": "0.1.0",
       "devDependencies": {
         "@anthropic-ai/sdk": "^1.25.0",
-        "@loker/core": "workspace:*",
+        "@rolecub/core": "workspace:*",
         "@types/node": "^24.0.0",
         "electron": "^45.8.2",
         "electron-builder": "^26.18.0",
@@ -55,8 +55,8 @@
       "name": "web",
       "version": "1.0.0",
       "dependencies": {
-        "@loker/core": "workspace:*",
-        "@loker/ui": "workspace:*",
+        "@rolecub/core": "workspace:*",
+        "@rolecub/ui": "workspace:*",
         "lucide-react": "^0.503.0",
         "react": "^19.0.0",
         "react-dom": "^19.0.0",
@@ -73,7 +73,7 @@
       },
     },
     "packages/core": {
-      "name": "@loker/core",
+      "name": "@rolecub/core",
       "version": "1.0.0",
       "dependencies": {
         "zod": "^4.5.4",
@@ -83,7 +83,7 @@
       },
     },
     "packages/ui": {
-      "name": "@loker/ui",
+      "name": "@rolecub/ui",
       "version": "1.0.0",
       "dependencies": {
         "@fontsource-variable/plus-jakarta-sans": "^5.2.5",
@@ -240,9 +240,9 @@
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
-    "@loker/core": ["@loker/core@workspace:packages/core"],
+    "@rolecub/core": ["@rolecub/core@workspace:packages/core"],
 
-    "@loker/ui": ["@loker/ui@workspace:packages/ui"],
+    "@rolecub/ui": ["@rolecub/ui@workspace:packages/ui"],
 
     "@malept/cross-spawn-promise": ["@malept/cross-spawn-promise@2.0.0", "", { "dependencies": { "cross-spawn": "^7.0.1" } }, "sha512-1DpKU0Z5ThltBwjNySMC14g0CkbyhCaz9FkhxqNsZI6uAPJXFS8cMXlBKo26FJ8ZuW6S9GCMcR9IO5k2X5/9Fg=="],
 
@@ -740,7 +740,7 @@
 
     "lodash": ["lodash@4.18.1", "", {}, "sha512-dMInicTPVE8d1e5otfwmmjlxkZoUpiVLwyeTdUsi/Caj/gfzzblBcCE5sRHV/AsjuCmxWrte2TNGSYuCeCq+0Q=="],
 
-    "loker-radar-desktop": ["loker-radar-desktop@workspace:apps/desktop"],
+    "rolecub-desktop": ["rolecub-desktop@workspace:apps/desktop"],
 
     "lowercase-keys": ["lowercase-keys@2.0.0", "", {}, "sha512-tqNXrS78oMOE73NMxK4EMLQsQowWf8jKooH9g7xPavRT706R6bkQJ6DY2Te7QukaZsulxa30wQ7bk0pm4XiHmA=="],
 

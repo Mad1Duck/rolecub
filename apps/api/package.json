@@ -15,7 +15,7 @@
     "db:migrate": "drizzle-kit migrate --config drizzle.config.ts"
   },
   "dependencies": {
-    "@loker/core": "workspace:*",
+    "@rolecub/core": "workspace:*",
     "bullmq": "^5.0.0",
     "dotenv": "^16.4.7",
     "drizzle-orm": "^0.45.2",

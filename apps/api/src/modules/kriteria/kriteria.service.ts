@@ -1,4 +1,4 @@
-import type { Kriteria } from "@loker/core/kriteria";
+import type { Kriteria } from "@rolecub/core/kriteria";
 import { eq } from "drizzle-orm";
 import { Injectable, Singleton } from "hono-forge";
 import { DB, type Db } from "@app/config/tokens";

@@ -1,5 +1,5 @@
-import type { Lowongan } from "@loker/core";
-import { cn } from "@loker/ui";
+import type { Lowongan } from "@rolecub/core";
+import { cn } from "@rolecub/ui";
 import { Star } from "lucide-react";
 import { Status, Tahap, umur } from "@/components";
 import { Skor } from "../ai/Penilaian";

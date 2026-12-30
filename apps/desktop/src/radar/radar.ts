@@ -1,5 +1,5 @@
 /** Kapan lowongan diambil: tiap pukul 06.00 WIB selama aplikasi menyala, dan yang terlewat dikejar saat dibuka. */
-import { hariIni, type Kriteria, type StatusRadar } from "@loker/core";
+import { hariIni, type Kriteria, type StatusRadar } from "@rolecub/core";
 import { type Db, setelan } from "../db";
 import { Galat } from "../galat";
 import { bacaKriteria, terapkanKriteria } from "./kriteria";

@@ -1,8 +1,8 @@
 /** Kriteria pencarian yang tersimpan di database, dan penerapannya ke lowongan yang sudah terambil. */
 import fs from "node:fs";
 import path from "node:path";
-import { BENTUK, type Calon, type Kriteria, linkAman, saringSemua, UMUR_MAKS } from "@loker/core";
-import { kriteriaSchema } from "@loker/core/kriteria";
+import { BENTUK, type Calon, type Kriteria, linkAman, saringSemua, UMUR_MAKS } from "@rolecub/core";
+import { kriteriaSchema } from "@rolecub/core/kriteria";
 import { parse } from "smol-toml";
 import { type Db, setelan, transaksi } from "../db";
 
@@ -36,9 +36,9 @@ export const terapkanKriteria = (db: Db, kriteria: Kriteria, hari: string) =>
     if (sejak) gantiHasil(db, kriteria, sejak, hari);
   });
 
-/** Versi lama menyimpan kriterianya di loker.toml. Dipindahkan sekali, lalu berkasnya diganti nama. */
+/** Versi lama menyimpan kriterianya di rolecub.toml. Dipindahkan sekali, lalu berkasnya diganti nama. */
 export function pindahkanToml(db: Db, folder: string) {
-  const berkas = path.join(folder, "loker.toml");
+  const berkas = path.join(folder, "rolecub.toml");
   if (bacaKriteria(db) || !fs.existsSync(berkas)) return;
   try {
     const lama = parse(fs.readFileSync(berkas, "utf-8").replace(/^\uFEFF/, "")) as any;
@@ -52,6 +52,6 @@ export function pindahkanToml(db: Db, folder: string) {
     fs.renameSync(berkas, `${berkas}.lama`);
   } catch (error) {
     // tidak terbaca: pengguna mengisinya lagi di aplikasi
-    console.error("loker.toml tidak bisa dipindahkan:", error);
+    console.error("rolecub.toml tidak bisa dipindahkan:", error);
   }
 }

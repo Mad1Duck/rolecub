@@ -1,5 +1,5 @@
 /** Bentuk keluaran `radar.py --json` dan cara menyimpannya ke Postgres. */
-import { linkAman } from "@loker/core";
+import { linkAman } from "@rolecub/core";
 import { and, lt, notExists, sql, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Db, Tx } from "@app/config/tokens";

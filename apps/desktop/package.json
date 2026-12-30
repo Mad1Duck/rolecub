@@ -1,9 +1,9 @@
 {
-  "name": "loker-radar-desktop",
-  "productName": "Loker Radar",
+  "name": "rolecub-desktop",
+  "productName": "Rolecub",
   "version": "0.1.0",
   "description": "Mencari lowongan remote, menilai kecocokannya dengan CV, dan menyiapkan lamaran.",
-  "author": "Loker Radar",
+  "author": "Rolecub",
   "private": true,
   "type": "module",
   "main": "dist/main.cjs",
@@ -16,7 +16,7 @@
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
-    "@loker/core": "workspace:*",
+    "@rolecub/core": "workspace:*",
     "@types/node": "^24.0.0",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
@@ -29,7 +29,7 @@
     "zod": "^4.5.4"
   },
   "build": {
-    "appId": "app.lokerradar.desktop",
+    "appId": "app.rolecub.desktop",
     "files": [
       "dist/**",
       "package.json"

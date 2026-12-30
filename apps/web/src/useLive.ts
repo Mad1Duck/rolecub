@@ -1,4 +1,4 @@
-import { api } from "@loker/ui";
+import { api } from "@rolecub/ui";
 import { useCallback, useEffect, useState } from "react";
 import { desktop } from "./desktop";
 

@@ -1,12 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { Pengguna } from "@loker/core";
+import type { Pengguna } from "@rolecub/core";
 import { and, eq, gt, lt } from "drizzle-orm";
 import { HttpException, Injectable, Singleton } from "hono-forge";
 import { DB, type Db } from "@app/config/tokens";
 import { kodeMasuk, pengguna, sesi } from "@app/infra/database/schema";
 import type { Profil } from "./google";
 
-export const KUKI_SESI = "loker_sesi";
+export const KUKI_SESI = "rolecub_sesi";
 export const HARI_SESI = 90;
 const HARI = 86_400_000;
 /** Umur kode dari browser ke aplikasi desktop. */

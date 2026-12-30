@@ -1,5 +1,5 @@
-import type { Draf } from "@loker/core";
-import { api, cn, isian } from "@loker/ui";
+import type { Draf } from "@rolecub/core";
+import { api, cn, isian } from "@rolecub/ui";
 import { Copy } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";

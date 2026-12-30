@@ -10,8 +10,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@loker/core": "workspace:*",
-    "@loker/ui": "workspace:*",
+    "@rolecub/core": "workspace:*",
+    "@rolecub/ui": "workspace:*",
     "lucide-react": "^0.503.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

@@ -1,5 +1,5 @@
-import type { Pengguna } from "@loker/core";
-import { api, Button, RequestError } from "@loker/ui";
+import type { Pengguna } from "@rolecub/core";
+import { api, Button, RequestError } from "@rolecub/ui";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Gagal } from "@/components";
 
@@ -20,7 +20,9 @@ export function Gerbang({ children }: { children: (akun: Pengguna) => ReactNode 
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center gap-5 px-6 py-10 text-center">
       <div>
-        <h1 className="text-2xl font-bold">Loker Radar</h1>
+        <img src="/logo.svg" alt="" className="mx-auto mb-3 size-16" />
+        <h1 className="text-2xl font-bold">Rolecub</h1>
+        <p className="mt-1 text-[15px] font-medium">Temukan peranmu. Lamar dengan berani.</p>
         <p className="mt-2 text-[15px] leading-normal text-muted">Lowongan remote yang cocok dengan kriteriamu, diperbarui setiap hari.</p>
       </div>
       {gagal && <p role="alert" className="text-danger">Belum berhasil masuk. Coba lagi.</p>}

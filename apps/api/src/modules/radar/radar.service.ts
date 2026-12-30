@@ -1,4 +1,4 @@
-import type { StatusRadar } from "@loker/core";
+import type { StatusRadar } from "@rolecub/core";
 import { type Job, Queue } from "bullmq";
 import { channels, HttpException, Injectable, type OnDestroy, Singleton } from "hono-forge";
 import { env } from "@app/env";

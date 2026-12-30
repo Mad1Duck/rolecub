@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { type Kriteria, saring, statusLokasi } from "@loker/core";
+import { type Kriteria, saring, statusLokasi } from "@rolecub/core";
 import { bukaDb } from "../src/db";
 import { bacaKriteria, pindahkanToml, tulisKriteria } from "../src/radar/kriteria";
 import { daftar as daftarPapan, lengkapi, type Papan, papanDari } from "../src/radar/papan";
@@ -65,11 +65,11 @@ test("perusahaan dari alamat", () => {
   })) assert.deepEqual(papanDari(u), h, u);
 });
 
-test("kriteria dari loker.toml versi lama dipindahkan sekali; yang rusak dibiarkan", (t) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "loker-uji-"));
+test("kriteria dari rolecub.toml versi lama dipindahkan sekali; yang rusak dibiarkan", (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "rolecub-uji-"));
   t.after(() => fs.rmSync(folder, { recursive: true }));
-  const asli = fs.readFileSync("../radar/loker.toml", "utf-8");
-  const berkas = path.join(folder, "loker.toml");
+  const asli = fs.readFileSync("../radar/rolecub.toml", "utf-8");
+  const berkas = path.join(folder, "rolecub.toml");
   const db = bukaDb(":memory:");
   pindahkanToml(db, folder);
   assert.equal(bacaKriteria(db), null);
@@ -85,7 +85,7 @@ test("kriteria dari loker.toml versi lama dipindahkan sekali; yang rusak dibiark
   const k = bacaKriteria(db)!;
   assert.deepEqual(k.pencarian.map((p) => [p.nama, p.umur_maksimal_hari]), [["uiux", 60], ["engineer", 30]]);
   assert.deepEqual(k.abaikan_perusahaan, ["jobgether"]);
-  assert.deepEqual(fs.readdirSync(folder), ["loker.toml.lama"]);
+  assert.deepEqual(fs.readdirSync(folder), ["rolecub.toml.lama"]);
 });
 
 test("tanggal pertama terlihat tidak berubah", () => {
@@ -102,7 +102,7 @@ const UMUM = { sampel: 40, benih: 1 };
 const ATUR: Kriteria = { abaikan_perusahaan: ["Buang"], pencarian: [{ ...P, judul: ["designer"], judul_dikecualikan: [], menerima: ["global"] }] };
 const HARI = "2026-12-30";
 function siapkan(t: { after: (f: () => void) => void }) {
-  const data = fs.mkdtempSync(path.join(os.tmpdir(), "loker-uji-"));
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), "rolecub-uji-"));
   const db = bukaDb(":memory:");
   t.after(() => (db.close(), fs.rmSync(data, { recursive: true })));
   const s = { data, db, mati: new Set<string>(), diminta: [] as string[], diambil: [] as string[], laporan: [] as any[], atur: ATUR, jalan: async (_status = "ok"): Promise<string[]> => [] };

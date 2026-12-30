@@ -1,5 +1,5 @@
-import { type DetailLowongan, type Lowongan, NAMA_TAHAP, type StatusAi, TAHAP, type Tahap } from "@loker/core";
-import { api, Button, cn, isian } from "@loker/ui";
+import { type DetailLowongan, type Lowongan, NAMA_TAHAP, type StatusAi, TAHAP, type Tahap } from "@rolecub/core";
+import { api, Button, cn, isian } from "@rolecub/ui";
 import { ExternalLink, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Gagal, Status, tanggal, umur } from "@/components";

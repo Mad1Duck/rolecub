@@ -10,7 +10,7 @@ export const env = z
     /** Docker memakai 0.0.0.0. */
     HOST: z.string().default("127.0.0.1"),
     PORT: z.coerce.number().int().default(3110),
-    DATABASE_URL: z.string().default("postgresql://app:app@localhost:5436/loker"),
+    DATABASE_URL: z.string().default("postgresql://app:app@localhost:5436/rolecub"),
     REDIS_URL: z.string().default("redis://localhost:6386"),
     /** Kosong = tidak ada login Google; saat development diganti login uji. */
     GOOGLE_CLIENT_ID: z.string().trim().default(""),

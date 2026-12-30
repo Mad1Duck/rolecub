@@ -15,7 +15,7 @@ export async function createApp() {
   const app = new Hono();
   const controllers = await discoverControllers("modules/**/*.controller.ts", { cwd: path.join(import.meta.dir) });
   for (const controller of controllers) app.route("/", HonoRouteBuilder.build(controller));
-  OpenAPIGenerator.mount(app, OpenAPIGenerator.generate(controllers, { info: { title: "Loker Radar API", version: "1.0.0" } }));
+  OpenAPIGenerator.mount(app, OpenAPIGenerator.generate(controllers, { info: { title: "Rolecub API", version: "1.0.0" } }));
 
   app.notFound((c) => c.json({ status: "error", error: { code: "NOT_FOUND", message: "Alamat tidak ditemukan" } }, 404));
   return app;

@@ -1,4 +1,4 @@
-import { type DetailLowongan, hariIni, type Lamaran, type Lowongan, type Tahap, tanggalLamar } from "@loker/core";
+import { type DetailLowongan, hariIni, type Lamaran, type Lowongan, type Tahap, tanggalLamar } from "@rolecub/core";
 import type { Db } from "./db";
 import { Galat } from "./galat";
 

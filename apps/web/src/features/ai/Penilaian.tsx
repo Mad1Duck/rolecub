@@ -1,5 +1,5 @@
-import type { Kecocokan, Lowongan, StatusAi } from "@loker/core";
-import { api, Button, cn } from "@loker/ui";
+import type { Kecocokan, Lowongan, StatusAi } from "@rolecub/core";
+import { api, Button, cn } from "@rolecub/ui";
 import { attempt } from "@/useLoad";
 
 const warna = (skor: number) => (skor >= 80 ? "text-ok" : skor >= 50 ? "text-warn" : "text-muted");

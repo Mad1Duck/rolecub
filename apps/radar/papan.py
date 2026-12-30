@@ -12,7 +12,7 @@ import urllib.request
 from pathlib import Path
 
 DATA = Path(__file__).parent / "data"
-UA = {"User-Agent": "loker-riset/1.0"}
+UA = {"User-Agent": "rolecub/1.0"}
 SITUS = {"boards.greenhouse.io": "greenhouse", "job-boards.greenhouse.io": "greenhouse",
          "jobs.lever.co": "lever", "jobs.eu.lever.co": "lever-eu", "jobs.ashbyhq.com": "ashby"}
 BUKAN = {"embed", "robots.txt", "favicon.ico", "api", "static", "assets", "_next", "sitemap.xml", "users", "v1", ""}

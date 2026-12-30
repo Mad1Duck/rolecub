@@ -1,7 +1,7 @@
 /** CV, penilaian, dan bahan lamaran. Paling banyak dua panggilan Claude bersamaan; tidak ada yang diulang sendiri karena berbayar. */
 import type Anthropic from "@anthropic-ai/sdk";
 import { createHash } from "node:crypto";
-import type { Draf, Jawaban, StatusAi } from "@loker/core";
+import type { Draf, Jawaban, StatusAi } from "@rolecub/core";
 import { type Db, setelan } from "../db";
 import { Galat } from "../galat";
 import { bacaCv, buatKlien, cobaKunci, type Kontak, nilai, pesanGalat, susun } from "./claude";

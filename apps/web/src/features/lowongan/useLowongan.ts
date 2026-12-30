@@ -1,5 +1,5 @@
-import type { Lamaran, Lowongan, Tahap } from "@loker/core";
-import { api } from "@loker/ui";
+import type { Lamaran, Lowongan, Tahap } from "@rolecub/core";
+import { api } from "@rolecub/ui";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { attempt, useLoad } from "@/useLoad";
 

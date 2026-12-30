@@ -1,5 +1,5 @@
-import type { StatusAkun } from "@loker/core";
-import { api, Button } from "@loker/ui";
+import type { StatusAkun } from "@rolecub/core";
+import { api, Button } from "@rolecub/ui";
 import { CircleUser } from "lucide-react";
 import { useState } from "react";
 import { Galat } from "@/components";

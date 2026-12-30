@@ -1,5 +1,5 @@
-import { TAHAP } from "@loker/core";
-import type { Kriteria } from "@loker/core/kriteria";
+import { TAHAP } from "@rolecub/core";
+import type { Kriteria } from "@rolecub/core/kriteria";
 import { date, index, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 const dibuat = timestamp("dibuat", { withTimezone: true }).notNull().defaultNow();
