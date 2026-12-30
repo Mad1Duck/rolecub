@@ -108,6 +108,17 @@ Dikerjakan proses terpisah, **pekerja** (`apps/api/src/pekerja.ts`), lewat antre
 
 1. Buat database dan penggunanya di Postgres bersama.
 2. Di mesin runner, isi `~/apps/rolecub/.env` menurut `.env.production.example`.
-3. Arahkan domain aplikasi (HTTPS) ke `rolecub-web:80` dan domain landing ke `rolecub-landing:80`.
+3. Arahkan kedua domain ke VPS, lalu tambahkan di Caddyfile dan muat ulang Caddy. Domain aplikasi harus sama dengan `APP_URL` di `.env`.
+   ```
+   # aplikasi
+   app.domainmu.com {
+       reverse_proxy rolecub-web:80
+   }
+
+   # landing
+   rolecub.domainmu.com {
+       reverse_proxy rolecub-landing:80
+   }
+   ```
 4. Push ke `development`: `.github/workflows/deploy.yml` membangun, memigrasi, dan menyalakannya. Manual: `bun run docker:prod`.
 5. Isi `ROLECUB_SERVER` di `apps/desktop/.env` dengan domain itu, lalu bangun ulang aplikasi desktop.
