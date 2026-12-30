@@ -26,8 +26,8 @@ export function Gerbang({ children }: { children: (akun: Pengguna) => ReactNode 
         <p className="mt-2 text-[15px] leading-normal text-muted">Lowongan remote yang cocok dengan kriteriamu, diperbarui setiap hari.</p>
       </div>
       {gagal && <p role="alert" className="text-danger">Belum berhasil masuk. Coba lagi.</p>}
-      <Button asChild className="h-11 px-5 lg:h-11">
-        <a href="/api/v1/akun/masuk">Masuk dengan Google</a>
+      <Button asChild variant="outline" className="h-11 px-5 lg:h-11">
+        <a href="/api/v1/akun/masuk"><img src="/google.svg" alt="" className="size-5" /> Masuk dengan Google</a>
       </Button>
     </main>
   );

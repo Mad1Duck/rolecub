@@ -39,7 +39,7 @@ export function TombolAkun({ nama }: { nama?: string }) {
           {status?.menunggu && <p role="status" className="text-muted">Lanjutkan di browser yang baru terbuka.</p>}
           {perluMasuk && (
             <div className="flex gap-2">
-              <Button disabled={sibuk} onClick={() => minta("/akun/masuk", "POST")}>{status?.menunggu ? "Buka browser lagi" : "Masuk dengan Google"}</Button>
+              <Button variant="outline" disabled={sibuk} onClick={() => minta("/akun/masuk", "POST")}><img src="/google.svg" alt="" className="size-5" /> {status?.menunggu ? "Buka browser lagi" : "Masuk dengan Google"}</Button>
               {status?.menunggu && <Button variant="outline" onClick={() => minta("/akun/masuk", "DELETE")}>Batal</Button>}
             </div>
           )}
