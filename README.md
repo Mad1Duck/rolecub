@@ -88,11 +88,7 @@ Aplikasi desktop masuk lewat browser: ia menunggu di port sementara di 127.0.0.1
 
 Tombol **Email** menyambungkan Gmail dengan izin baca saja (`gmail.readonly`). Kodenya di `apps/desktop/src/gmail`.
 
-Rolecub didaftarkan sekali oleh pembuatnya, lalu identitasnya ditanam saat aplikasi dibangun:
-
-1. Google Cloud Console: aktifkan **Gmail API**, isi Audience (External, tambahkan email penguji di Test users), lalu buat OAuth client jenis **Desktop app** dan unduh JSON-nya. Client ini berbeda dari client jenis Web untuk login.
-2. Taruh berkas `client_secret_….json` itu di `apps/desktop/`. Berkasnya diabaikan git.
-3. Bangun ulang dengan `bun run dist`. Tanpa berkas itu aplikasinya tetap jadi, tetapi Gmail tidak bisa disambungkan.
+Rolecub harus didaftarkan sekali ke Google sebelum dibangun: [panduannya](apps/desktop/README.md). Tanpa itu aplikasinya tetap jadi, tetapi Gmail tidak bisa disambungkan.
 
 - Diperiksa tiap 30 menit selama aplikasi menyala, hanya untuk lamaran yang tahapnya Dilamar ke atas. Yang dicari nama perusahaan di pengirim, penerima, dan perihal; katanya bisa diubah per lowongan.
 - Jenis emailnya dikenali di laptop dengan pola kalimat (`baca.ts`), tanpa AI. Tahap hanya berubah kalau pengguna menekan tombolnya.
