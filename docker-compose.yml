@@ -36,7 +36,7 @@ services:
 
   migrate:
     build: { context: ., dockerfile: apps/api/Dockerfile, target: api }
-    command: bun x drizzle-kit migrate --config drizzle.config.ts
+    command: bun src/cli/migrasi.ts
     environment: &app-env
       NODE_ENV: development
       HOST: 0.0.0.0

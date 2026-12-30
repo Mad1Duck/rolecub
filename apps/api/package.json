@@ -12,7 +12,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "bun test --timeout 30000",
     "db:generate": "drizzle-kit generate --config drizzle.config.ts",
-    "db:migrate": "drizzle-kit migrate --config drizzle.config.ts"
+    "db:migrate": "bun src/cli/migrasi.ts"
   },
   "dependencies": {
     "@rolecub/core": "workspace:*",
