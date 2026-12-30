@@ -7,7 +7,7 @@ Google hanya memberi akses Gmail ke aplikasi yang terdaftar. Panduan ini untuk y
 1. Buka [Google Cloud Console](https://console.cloud.google.com/projectcreate) dan buat project bernama `Rolecub`.
 2. Pastikan project itu yang terpilih di bagian atas halaman, lalu buka [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com) dan klik **Enable**.
 
-Kalau Google langsung menawarkan **Create credentials**, pilih **Gmail API** dan **User data**. Isi App name dengan `Rolecub`, dan biarkan logonya kosong.
+Kalau Google langsung menawarkan **Create credentials**, pilih **Gmail API** dan **User data**. Isi App name dengan `Rolecub`, dan biarkan logonya kosong. Bagian Scopes boleh dilewati, karena Rolecub meminta izinnya sendiri saat disambungkan. Kalau mau diisi, cukup `https://www.googleapis.com/auth/gmail.readonly`.
 
 ## 2. Atur siapa yang boleh menyambung
 
