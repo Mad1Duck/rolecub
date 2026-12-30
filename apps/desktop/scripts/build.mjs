@@ -3,7 +3,8 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { build } from "esbuild";
 
-// alamat server akun, misalnya ROLECUB_SERVER=https://rolecub.example.com. Kosong = aplikasi tanpa akun.
+// alamat server akun, dari .env di folder ini (lihat .env.example) atau dari terminal. Kosong = aplikasi tanpa akun.
+if (fs.existsSync(".env")) process.loadEnvFile(".env");
 const server = process.env.ROLECUB_SERVER ?? "";
 if (server && !/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)(:|$))/.test(server)) throw new Error("ROLECUB_SERVER harus https, kecuali localhost");
 

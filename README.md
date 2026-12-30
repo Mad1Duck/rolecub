@@ -37,11 +37,7 @@ bun run test
 bun run dist     # pemasang Windows di release/
 ```
 
-Alamat server akun ditetapkan saat dibangun. Kosong = tombol akunnya tidak ada.
-
-```sh
-ROLECUB_SERVER=https://rolecub.example.com bun run dist
-```
+Alamat server akun ditetapkan saat dibangun, dari `ROLECUB_SERVER` di `apps/desktop/.env` (contohnya di `.env.example`). Kosong = tombol akunnya tidak ada.
 
 - Data di `%APPDATA%\Rolecub`: `rolecub.db` (SQLite), `indeks/` (daftar perusahaan), `akun.json`, dan `akun/<id>/rolecub.db` untuk tiap akun. `ROLECUB_DATA` memakai folder lain, untuk mencoba tanpa menyentuh data asli.
 - Akun pertama yang masuk membawa salinan data yang dipakai tanpa akun. Keluar mengembalikan ke data tanpa akun.
@@ -113,4 +109,4 @@ Dikerjakan proses terpisah, **pekerja** (`apps/api/src/pekerja.ts`), lewat antre
 2. Di mesin runner, isi `~/apps/rolecub/.env` menurut `.env.production.example`.
 3. Arahkan domain (HTTPS) ke `rolecub-web:80`.
 4. Push ke `development`: `.github/workflows/deploy.yml` membangun, memigrasi, dan menyalakannya. Manual: `bun run docker:prod`.
-5. Bangun ulang aplikasi desktop dengan `ROLECUB_SERVER` berisi domain itu.
+5. Isi `ROLECUB_SERVER` di `apps/desktop/.env` dengan domain itu, lalu bangun ulang aplikasi desktop.

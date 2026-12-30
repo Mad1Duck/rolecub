@@ -34,7 +34,7 @@ Pindahkan `client_secret_….json` ke folder ini (`apps/desktop/`). Namanya tida
 bun run dist
 ```
 
-Pemasangnya ada di `release/`. Kalau aplikasinya memakai akun, sertakan juga `ROLECUB_SERVER` seperti di [README utama](../../README.md#versi-desktop).
+Pemasangnya ada di `release/`. Kalau aplikasinya memakai akun, salin dulu `.env.example` ke `.env` di folder ini dan isi `ROLECUB_SERVER`.
 
 Berkas JSON-nya diabaikan git. Jangan mengirimnya lewat chat atau memasukkannya ke repo.
 
