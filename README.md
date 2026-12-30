@@ -9,8 +9,7 @@ Monorepo Bun:
 | Folder | Isi |
 | --- | --- |
 | `apps/desktop` | Aplikasi Windows (Electron). Bisa dipakai tanpa akun dan tanpa server. |
-| `apps/web` | Halaman (React + Vite), dipakai di browser dan di aplikasi desktop. |
-| `apps/web-landing` | Halaman perkenalan, statis. |
+| `apps/web` | Halaman (React + Vite), dipakai di browser dan di aplikasi desktop. Di browser, yang belum masuk melihat halaman perkenalan. |
 | `apps/api` | Server (Hono + hono-forge + Drizzle + Postgres + BullMQ): akun, kriteria, lamaran, dan lowongan bersama. |
 | `apps/radar` | Pengambil lowongan di server (Python). |
 | `packages/core`, `packages/ui` | Aturan dan tipe bersama; gaya dan komponen bersama. |
@@ -51,7 +50,7 @@ Alamat server akun ditetapkan saat dibangun, dari `ROLECUB_SERVER` di `apps/desk
 
 ```sh
 bun install
-bun run docker:dev       # semuanya, lalu buka http://localhost:8088, landing http://localhost:8089
+bun run docker:dev       # semuanya, lalu buka http://localhost:8088
 ```
 
 Tanpa Docker untuk API dan web:
@@ -59,7 +58,7 @@ Tanpa Docker untuk API dan web:
 ```sh
 bun run infra:up         # Postgres :5436, Redis :6386
 bun run db:migrate
-bun run dev              # API :3110, web http://localhost:5178, landing http://localhost:5179
+bun run dev              # API :3110, web http://localhost:5178
 ```
 
 `bun run test` butuh Redis dan Postgres yang sudah termigrasi. `bun run typecheck` memeriksa tipe.
@@ -67,7 +66,7 @@ bun run dev              # API :3110, web http://localhost:5178, landing http://
 Memperbarui container:
 
 ```sh
-bun run docker:dev       # API, web, dan landing; pekerja tidak disentuh
+bun run docker:dev       # API dan web; pekerja tidak disentuh
 bun run docker:pekerja   # pekerja; ditolak selagi pengambilan berjalan (--paksa untuk tetap jalan)
 ```
 
@@ -108,16 +107,10 @@ Dikerjakan proses terpisah, **pekerja** (`apps/api/src/pekerja.ts`), lewat antre
 
 1. Buat database dan penggunanya di Postgres bersama.
 2. Di mesin runner, isi `~/apps/rolecub/.env` menurut `.env.production.example`.
-3. Arahkan kedua domain ke VPS, lalu tambahkan di Caddyfile dan muat ulang Caddy. Domain aplikasi harus sama dengan `APP_URL` di `.env`.
+3. Arahkan domain ke VPS, lalu tambahkan di Caddyfile dan muat ulang Caddy:
    ```
-   # aplikasi
-   app.domainmu.com {
-       reverse_proxy rolecub-web:80
-   }
-
-   # landing
    rolecub.domainmu.com {
-       reverse_proxy rolecub-landing:80
+       reverse_proxy rolecub-web:80
    }
    ```
 4. Push ke `development`: `.github/workflows/deploy.yml` membangun, memigrasi, dan menyalakannya. Manual: `bun run docker:prod`.

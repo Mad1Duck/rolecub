@@ -54,7 +54,11 @@ services:
     restart: unless-stopped
 
   rolecub-web:
-    build: { context: ., dockerfile: apps/web/Dockerfile }
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        VITE_DOWNLOAD_URL: ${DOWNLOAD_URL:-}
     environment:
       API_UPSTREAM: http://rolecub-api:3000
       TRUSTED_PROXY: ${TRUSTED_PROXY:-172.16.0.0/12}
@@ -64,18 +68,6 @@ services:
     networks: [default, infra]
     depends_on:
       - rolecub-api
-    restart: unless-stopped
-
-  rolecub-landing:
-    build:
-      context: .
-      dockerfile: apps/web-landing/Dockerfile
-      args:
-        VITE_APP_URL: ${APP_URL:?isi APP_URL di .env}
-        VITE_DOWNLOAD_URL: ${DOWNLOAD_URL:-}
-    ports:
-      - "127.0.0.1:${LANDING_PORT:-3132}:80"
-    networks: [default, infra]
     restart: unless-stopped
 
 volumes:

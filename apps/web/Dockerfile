@@ -5,7 +5,6 @@ WORKDIR /app
 COPY package.json bun.lock tsconfig.json turbo.json ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
-COPY apps/web-landing/package.json apps/web-landing/package.json
 COPY apps/radar/package.json apps/radar/package.json
 COPY apps/desktop/package.json apps/desktop/package.json
 COPY packages/core/package.json packages/core/package.json
@@ -18,6 +17,9 @@ COPY packages packages
 COPY apps/web apps/web
 
 WORKDIR /app/apps/web
+# kosong = tombol unduh di halaman perkenalan tidak tampil
+ARG VITE_DOWNLOAD_URL=
+ENV VITE_DOWNLOAD_URL=$VITE_DOWNLOAD_URL
 RUN bun run build
 
 FROM nginx:alpine

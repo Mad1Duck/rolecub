@@ -5,7 +5,6 @@ WORKDIR /app
 COPY package.json bun.lock tsconfig.json turbo.json ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
-COPY apps/web-landing/package.json apps/web-landing/package.json
 COPY apps/radar/package.json apps/radar/package.json
 COPY apps/desktop/package.json apps/desktop/package.json
 COPY packages/core/package.json packages/core/package.json

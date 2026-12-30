@@ -24,7 +24,7 @@ Tidak ada API yang perlu diaktifkan dan tidak ada scope yang perlu ditambahkan. 
    | `bun run dev` | `http://localhost:5178/api/v1/akun/google/callback` |
    | Production | `https://<domain aplikasi>/api/v1/akun/google/callback` |
 
-   Alamatnya harus sama persis, termasuk `http` atau `https`, port, dan tanpa garis miring di akhir. Selain localhost harus `https`. Pakai domain aplikasi, bukan domain landing.
+   Alamatnya harus sama persis, termasuk `http` atau `https`, port, dan tanpa garis miring di akhir. Selain localhost harus `https`.
 6. Klik **Create**, lalu salin **Client ID** dan **Client secret**. Secret hanya ditampilkan sekali. Kalau hilang, buat secret baru di client yang sama.
 
 Untuk production sebaiknya buat client Web kedua, supaya secret di laptop dan di server berbeda.

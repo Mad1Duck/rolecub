@@ -85,12 +85,6 @@ services:
       - api
     restart: unless-stopped
 
-  landing:
-    build: { context: ., dockerfile: apps/web-landing/Dockerfile }
-    ports:
-      - "127.0.0.1:${LANDING_PORT:-8089}:80"
-    restart: unless-stopped
-
 volumes:
   rolecub_pg_data:
   rolecub_redis_data:

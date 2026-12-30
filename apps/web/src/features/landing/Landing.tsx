@@ -1,10 +1,9 @@
-/** Halaman perkenalan Rolecub. Statis: tidak memanggil API. */
+/** Halaman perkenalan, tampil di browser sebelum masuk. */
 import { Button } from "@rolecub/ui";
 import { Bell, Check, FileText, Filter, Mail, NotebookPen, PenLine } from "lucide-react";
 
-/** Di luar pengembangan lokal, isi VITE_APP_URL saat build. */
-const APP_URL: string = import.meta.env.VITE_APP_URL || `${location.protocol}//${location.hostname}:${location.port === "5179" ? 5178 : 8088}`;
-/** Alamat pemasang Windows. Kosong = tombol unduhnya tidak tampil. */
+const MASUK = "/api/v1/akun/masuk";
+/** Alamat pemasang Windows, dari DOWNLOAD_URL saat build. Kosong = tombol unduhnya tidak tampil. */
 const DOWNLOAD_URL: string = import.meta.env.VITE_DOWNLOAD_URL || "";
 
 const NAV = [
@@ -49,8 +48,8 @@ const Judul = ({ children }: { children: string }) => <h2 className="text-center
 
 const Tombol = () => (
   <div className="flex flex-wrap justify-center gap-3">
-    <Button asChild className={besar}>
-      <a href={APP_URL}>Buka Rolecub</a>
+    <Button asChild variant="outline" className={besar}>
+      <a href={MASUK}><img src="/google.svg" alt="" className="size-5" /> Masuk dengan Google</a>
     </Button>
     {DOWNLOAD_URL && (
       <Button asChild variant="outline" className={besar}>
@@ -60,7 +59,7 @@ const Tombol = () => (
   </div>
 );
 
-export default function App() {
+export default function Landing({ gagal }: { gagal: boolean }) {
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-20 border-b bg-white">
@@ -77,7 +76,7 @@ export default function App() {
             ))}
           </nav>
           <Button asChild>
-            <a href={APP_URL}>Masuk</a>
+            <a href={MASUK}>Masuk</a>
           </Button>
         </div>
       </header>
@@ -90,6 +89,7 @@ export default function App() {
             Lamar dengan berani.
           </h1>
           <p className="mx-auto mt-5 mb-8 max-w-xl text-lg leading-relaxed text-pretty text-muted">Lowongan remote yang disaring menurut kriteriamu, dinilai dengan CV-mu, dan dicatat sampai ada kabar.</p>
+          {gagal && <p role="alert" className="mb-4 text-danger">Belum berhasil masuk. Coba lagi.</p>}
           <Tombol />
           <div className="relative mt-14 sm:pr-16 sm:pb-10">
             <img src="/desktop.webp" alt="Daftar lowongan di aplikasi Windows, dengan nilai kecocokan CV dan detail lowongan yang dipilih" width={2400} height={1500} className="hidden h-auto w-full rounded-xl border shadow-xl shadow-ink/5 sm:block" />
