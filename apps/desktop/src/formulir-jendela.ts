@@ -11,7 +11,7 @@ import { Galat } from "./galat";
 import { type HasilIsi, isiHalaman, susunIsian } from "./isian";
 
 const DUNIA = 1001;
-const CV = "#resume, #_systemfield_resume, #resume-upload-input, input[type=file][name=resume]";
+const CV = "#resume, #_systemfield_resume, #resume-upload-input, input[type=file][name=resume], input[type=file][data-ui=resume], input[type=file][name='candidate.cv']";
 /** Halaman terima kasih Greenhouse dan Lever sesudah lamaran diterima. */
 const TERKIRIM = /\/(confirmation|thanks)\/?$/;
 

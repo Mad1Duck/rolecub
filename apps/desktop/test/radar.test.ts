@@ -9,7 +9,7 @@ import { bacaKriteria, pindahkanToml, tulisKriteria } from "../src/radar/kriteri
 import { daftar as daftarPapan, lengkapi, type Papan, papanDari } from "../src/radar/papan";
 import { dikenal, Pengambil, simpan } from "../src/radar/pengambil";
 import { jadwalTerakhir, Radar } from "../src/radar/radar";
-import { bentukJudul, polos, rapikan } from "../src/radar/seragam";
+import { bentukJudul, daftarMentah, polos, rapikan } from "../src/radar/seragam";
 
 const P = { nama: "x", judul: ["product designer"], judul_dikecualikan: ["intern"], bentuk: ["full-time" as const], menerima: ["apac", "asia", "global"], umur_maksimal_hari: 30 };
 const B = { judul: "Senior Product Designer", posting: "2026-12-20", remote: true, bentuk: "full-time" as const, lokasi: "Remote, Global", link: "u" };
@@ -42,6 +42,23 @@ test("lowongan dari tiap sistem diseragamkan", () => {
   assert.equal(rapikan("ashby", { title: "Designer (Contract)", jobUrl: "u", employmentType: "FullTime" })!.bentuk, "full-time");
 });
 
+test("Workable digabung per lokasi, Recruitee dibaca, dan berhenti pada tanggalnya", (t) => {
+  const w = { title: "T", url: "u", employment_type: "Contract", telecommuting: true, published_on: "2026-12-08", description: "<p>Isi</p>" };
+  const m = daftarMentah("workable", { jobs: [{ ...w, locations: [{ city: "", country: "Mexico" }] }, { ...w, locations: [{ city: "Jakarta", country: "Indonesia" }] }, { ...w, url: "v", telecommuting: false, locations: null }] });
+  assert.deepEqual(m.map((x) => rapikan("workable", x)), [
+    { judul: "T", lokasi: "Mexico; Jakarta, Indonesia", remote: true, bentuk: "kontrak", posting: "2026-12-08", tenggat: "", link: "u", isi: "Isi" },
+    { judul: "T", lokasi: "", remote: false, bentuk: "kontrak", posting: "2026-12-08", tenggat: "", link: "v", isi: "Isi" },
+  ]);
+  const paris = { city: "Paris", country: "France" };
+  const o = { title: "T", careers_url: "u", employment_type_code: "parttime_permanent", remote: true, published_at: "2026-12-15 10:26:39 UTC", close_at: null, locations: [paris, paris], description: "<p>Satu</p>", requirements: "<ul><li>Dua</li></ul>" };
+  assert.deepEqual(daftarMentah("recruitee", { offers: [o] }).map((x) => rapikan("recruitee", x)), [{ judul: "T", lokasi: "Paris, France", remote: true, bentuk: "part-time", posting: "2026-12-15", tenggat: "", link: "u", isi: "Satu\n\n• Dua" }]);
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), "rolecub-uji-"));
+  t.after(() => fs.rmSync(data, { recursive: true }));
+  fs.mkdirSync(path.join(data, "cc_A"));
+  fs.writeFileSync(path.join(data, "cc_A", "a_0.txt"), "recruitee\ta\nashby\tb");
+  assert.deepEqual(["2027-02-09", "2027-02-10"].map((h) => dikenal(data, UMUM, [], h).length), [2, 1]);
+});
+
 test("isi lowongan tetap berparagraf dan berpoin", () => {
   const h = "<div><h3>Tugas</h3>\n<ul>\n<li><p>Satu &amp; dua</p></li>\n<li>Tiga<ul><li>Anak</li></ul></li><li> </li></ul><p>Gaji &lt;5 juta<br>Tetap&nbsp;</p><p></p><p>Akhir</p></div>";
   const harap = "Tugas\n\n• Satu & dua\n• Tiga\n• Anak\n\nGaji <5 juta\nTetap\n\nAkhir";
@@ -62,6 +79,7 @@ test("perusahaan dari alamat", () => {
   for (const [u, h] of Object.entries({
     "https://jobs.lever.co/acme/123": ["lever", "acme"], "https://boards.greenhouse.io/embed/job_board?for=acme": ["greenhouse", "acme"], "https://jobs.ashbyhq.com/Acme%20Inc/1": ["ashby", "Acme Inc"],
     "https://jobs.lever.co/robots.txt": null, "https://boards.greenhouse.io/": null, "https://x.com/acme": null,
+    "https://apply.workable.com/acme/j/1/": ["workable", "acme"], "https://apply.workable.com/j/1": null, "https://acme.recruitee.com/o/x": ["recruitee", "acme"], "https://recruitee.com/blog": null, "https://www.recruitee.com/blog": null,
   })) assert.deepEqual(papanDari(u), h, u);
 });
 

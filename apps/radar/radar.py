@@ -35,7 +35,11 @@ ATUR = Path(__file__).parent / "rolecub.toml"
 API = {"greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs?content=true",
        "lever": "https://api.lever.co/v0/postings/{}?mode=json",
        "lever-eu": "https://api.eu.lever.co/v0/postings/{}?mode=json",
-       "ashby": "https://api.ashbyhq.com/posting-api/job-board/{}"}
+       "ashby": "https://api.ashbyhq.com/posting-api/job-board/{}",
+       "workable": "https://apply.workable.com/api/v1/widget/accounts/{}?details=true",
+       "recruitee": "https://{}.recruitee.com/api/offers/"}
+# mulai tanggal ini Recruitee mewajibkan token milik perusahaannya: https://docs.recruitee.com/reference/authentication-1
+BERAKHIR = {"recruitee": "2027-02-10"}
 BENTUK = {"full-time", "part-time", "kontrak", "magang"}
 UMUM = {"sumber": list, "jumlah_papan": int, "benih": int, "abaikan_perusahaan": list}
 UMUR_MAKS = 60   # hari; sama dengan batas umur di packages/core/src/kriteria.ts
@@ -132,6 +136,28 @@ def rapikan(sistem, papan, x):
     return b
 
 
+def tempat(lokasi):
+    """"Kota, Negara" tiap lokasi, tanpa yang kembar."""
+    return "; ".join(dict.fromkeys(filter(None, (", ".join(filter(None, [t.get("city"), t.get("country")])) for t in lokasi or []))))
+
+
+def daftar_mentah(sistem, d):
+    """Lowongan dari satu jawaban. Workable mengirim satu baris per lokasi untuk lowongan yang sama; di sini digabung."""
+    if isinstance(d, list):
+        return d
+    semua = d.get("offers" if sistem == "recruitee" else "jobs") or []
+    if sistem != "workable":
+        return semua
+    unik = {}
+    for x in semua:
+        lokasi = x.get("locations") or []
+        if lama := unik.get(x["url"]):
+            lama["locations"] += lokasi
+        else:
+            unik[x["url"]] = {**x, "locations": [*lokasi]}
+    return list(unik.values())
+
+
 def baca(sistem, x):
     if sistem == "greenhouse":
         lok = (x.get("location") or {}).get("name") or ""
@@ -146,6 +172,13 @@ def baca(sistem, x):
         return dict(judul=x["title"], lokasi=lok, remote=(x.get("workplaceType") or ("Remote" if x.get("isRemote") else "")) == "Remote",
                     bentuk={"FullTime": "full-time", "PartTime": "part-time", "Contract": "kontrak", "Temporary": "kontrak", "Intern": "magang"}.get(x.get("employmentType"), ""),
                     posting=(x.get("publishedAt") or "")[:10], tenggat="", link=x["jobUrl"], isi=rapat(x.get("descriptionPlain")))
+    if sistem == "workable":
+        return dict(judul=x["title"], lokasi=tempat(x.get("locations")), remote=x.get("telecommuting") is True, bentuk=jenis(x.get("employment_type")),
+                    posting=(x.get("published_on") or "")[:10], tenggat="", link=x["url"], isi=polos(x.get("description")))
+    if sistem == "recruitee":
+        return dict(judul=x["title"], lokasi=tempat(x.get("locations")) or x.get("location") or "", remote=x.get("remote") is True, bentuk=jenis(x.get("employment_type_code")),
+                    posting=(x.get("published_at") or "")[:10], tenggat=(x.get("close_at") or "")[:10], link=x["careers_url"],
+                    isi=rapat(polos(x.get("description")) + "\n\n" + polos(x.get("requirements"))))
     c = x.get("categories") or {}
     t = x.get("createdAt")
     return dict(judul=x["text"], lokasi="; ".join(c.get("allLocations") or [c.get("location") or ""]), remote=x.get("workplaceType") == "remote",
@@ -180,7 +213,7 @@ def ambil(tugas):
     try:
         with urllib.request.urlopen(urllib.request.Request(API[sistem].format(urllib.parse.quote(papan)), headers=UA), timeout=45) as r:
             d = json.load(r)
-        return sistem, papan, "ok", [b for x in (d if isinstance(d, list) else d.get("jobs") or []) if (b := rapikan(sistem, papan, x))]
+        return sistem, papan, "ok", [b for x in daftar_mentah(sistem, d) if (b := rapikan(sistem, papan, x))]
     except urllib.error.HTTPError as e:
         return sistem, papan, str(e.code), []
     except (*GALAT, TypeError, AttributeError) as e:
@@ -213,9 +246,9 @@ def prioritas(benih, papan):
     return int(hashlib.sha256(f"{benih}/{s}/{p.lower()}".encode()).hexdigest()[:13], 16) / 16**13
 
 
-def dikenal(u):
+def dikenal(u, hari=""):
     abai = {x.lower() for x in u["abaikan_perusahaan"]}
-    return sorted((t for t in papan.daftar() if t[0] in u["sumber"] and t[1].lower() not in abai), key=lambda t: prioritas(u["benih"], t))
+    return sorted((t for t in papan.daftar() if t[0] in u["sumber"] and hari < BERAKHIR.get(t[0], "9999") and t[1].lower() not in abai), key=lambda t: prioritas(u["benih"], t))
 
 
 def baris_hasil(atur, lowongan, hari):
@@ -266,7 +299,7 @@ class Pengambil:
 
     def cicil(self, selesai, total):
         """Selagi daftar belum lengkap: ambil bagian dari papan yang sudah dikenal yang nantinya juga masuk sampel."""
-        semua = dikenal(self.u)
+        semua = dikenal(self.u, self.hari)
         # indeks bulan lalu sudah lengkap; tanpa itu, jumlah akhirnya diperkirakan dari halaman yang sudah ada
         satu_indeks = len(list(DATA.glob("cc_*"))) == 1
         perkiraan = len(semua) * total / max(selesai, 1) if satu_indeks else len(semua)
@@ -297,7 +330,7 @@ class Pengambil:
         # server indeks lambat, jadi selagi menunggunya sebagian kuota diisi dari papan yang sudah dikenal.
         # Hanya sepertiga, supaya situs yang belum terdata tetap kebagian.
         while True:
-            cadangan = [t for t in dikenal(self.u)[:self.u["jumlah_papan"] // 3] if t not in self.sudah and t not in self.dicoba][:60]
+            cadangan = [t for t in dikenal(self.u, self.hari)[:self.u["jumlah_papan"] // 3] if t not in self.sudah and t not in self.dicoba][:60]
             try:
                 x = halaman.get(block=not cadangan)
             except queue.Empty:
@@ -307,7 +340,7 @@ class Pengambil:
             if x is None:
                 break
             self.cicil(*x)
-        semua, target = dikenal(self.u), self.u["jumlah_papan"]
+        semua, target = dikenal(self.u, self.hari), self.u["jumlah_papan"]
         if not semua:
             raise SystemExit("Daftar perusahaan belum bisa diambil: " + "; ".join(gagal)[:200])
         i = isi = 0

@@ -52,9 +52,29 @@ class Rapikan(unittest.TestCase):
         l = r.rapikan("lever", "a", {"text": "T", "categories": {"commitment": "Regular Full Time (Salary)", "location": "X"}, "workplaceType": "remote", "createdAt": 1788199939703, "hostedUrl": "u"})
         self.assertEqual((l["remote"], l["bentuk"], l["posting"]), (True, "full-time", "2026-08-31"))
 
+    def test_workable_menggabungkan_lokasi(self):
+        x = {"title": "T", "url": "u", "employment_type": "Contract", "telecommuting": True, "published_on": "2026-12-08", "description": "<p>Isi</p>"}
+        m = r.daftar_mentah("workable", {"jobs": [{**x, "locations": [{"city": "", "country": "Mexico"}]}, {**x, "locations": [{"city": "Jakarta", "country": "Indonesia"}]}, {**x, "url": "v", "telecommuting": False, "locations": None}]})
+        a, b = (r.rapikan("workable", "a", y) for y in m)
+        self.assertEqual((a["lokasi"], a["remote"], a["bentuk"], a["posting"], a["isi"]), ("Mexico; Jakarta, Indonesia", True, "kontrak", "2026-12-08", "Isi"))
+        self.assertEqual((b["link"], b["lokasi"], b["remote"]), ("v", "", False))
+
+    def test_recruitee(self):
+        x = {"title": "T", "careers_url": "u", "employment_type_code": "parttime_permanent", "remote": True, "published_at": "2026-12-15 10:26:39 UTC", "close_at": None,
+             "locations": [{"city": "Paris", "country": "France"}] * 2, "description": "<p>Satu</p>", "requirements": "<ul><li>Dua</li></ul>"}
+        a = r.rapikan("recruitee", "a", r.daftar_mentah("recruitee", {"offers": [x]})[0])
+        self.assertEqual((a["lokasi"], a["remote"], a["bentuk"], a["posting"], a["tenggat"], a["isi"]), ("Paris, France", True, "part-time", "2026-12-15", "", "Satu\n\n• Dua"))
+
+    def test_recruitee_berhenti_sendiri(self):
+        u = {"sumber": ["recruitee", "ashby"], "benih": 1, "abaikan_perusahaan": []}
+        with mock.patch.object(papan, "daftar", lambda: [("recruitee", "a"), ("ashby", "b")]):
+            self.assertEqual([len(r.dikenal(u, h)) for h in ("2027-02-09", "2027-02-10")], [2, 1])
+
     def test_alamat_papan(self):
         for u, h in {"https://jobs.lever.co/acme/123": ("lever", "acme"), "https://boards.greenhouse.io/embed/job_board?for=acme": ("greenhouse", "acme"),
-                     "https://jobs.ashbyhq.com/Acme%20Inc/1": ("ashby", "Acme Inc"), "https://jobs.lever.co/robots.txt": None, "https://boards.greenhouse.io/": None, "https://x.com/acme": None}.items():
+                     "https://jobs.ashbyhq.com/Acme%20Inc/1": ("ashby", "Acme Inc"), "https://jobs.lever.co/robots.txt": None, "https://boards.greenhouse.io/": None, "https://x.com/acme": None,
+                     "https://apply.workable.com/acme/j/1/": ("workable", "acme"), "https://apply.workable.com/j/1": None, "https://acme.recruitee.com/o/x": ("recruitee", "acme"),
+                     "https://recruitee.com/blog": None, "https://www.recruitee.com/blog": None}.items():
             self.assertEqual(papan.papan_dari(u), h, u)
 
 
@@ -107,8 +127,8 @@ class Atur(unittest.TestCase):
 
     def test_menolak_salah_ketik(self):
         asli = r.ATUR.read_text(encoding="utf-8")
-        for lama, baru, pesan in [("umur_maksimal_hari", "umur_maksimum", "umur_maksimum"), ('"full-time"]', '"fulltime"]', "fulltime"), ("jumlah_papan = 1000", 'jumlah_papan = "x"', "jumlah_papan"),
-                                  ('"ashby"]', '"linkedin"]', "linkedin"), ("benih = 1", "benih = ", "tidak bisa dibaca")]:
+        for lama, baru, pesan in [("umur_maksimal_hari", "umur_maksimum", "umur_maksimum"), ('"full-time"]', '"fulltime"]', "fulltime"), ("jumlah_papan = 1400", 'jumlah_papan = "x"', "jumlah_papan"),
+                                  ('"recruitee"]', '"linkedin"]', "linkedin"), ("benih = 1", "benih = ", "tidak bisa dibaca")]:
             self.assertIn(lama, asli)
             with tempfile.TemporaryDirectory() as d:
                 f = pathlib.Path(d) / "a.toml"

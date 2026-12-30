@@ -56,6 +56,23 @@ function wajib(x: unknown, nama: string): string {
   return x;
 }
 
+/** "Kota, Negara" tiap lokasi, tanpa yang kembar. */
+const tempat = (lokasi?: any[] | null) => [...new Set((lokasi ?? []).map((t) => [t.city, t.country].filter(Boolean).join(", ")).filter(Boolean))].join("; ");
+
+/** Lowongan dari satu jawaban. Workable mengirim satu baris per lokasi untuk lowongan yang sama; di sini digabung. */
+export function daftarMentah(sistem: Sistem, d: any): unknown[] {
+  if (Array.isArray(d)) return d;
+  const semua: any[] = (sistem === "recruitee" ? d.offers : d.jobs) ?? [];
+  if (sistem !== "workable") return semua;
+  const unik = new Map<string, any>();
+  for (const x of semua) {
+    const lama = unik.get(x.url);
+    if (lama) lama.locations.push(...(x.locations ?? []));
+    else unik.set(x.url, { ...x, locations: [...(x.locations ?? [])] });
+  }
+  return [...unik.values()];
+}
+
 function baca(sistem: Sistem, x: any): Mentah | null {
   if (sistem === "greenhouse") {
     const lokasi = x.location?.name || "";
@@ -73,6 +90,17 @@ function baca(sistem: Sistem, x: any): Mentah | null {
       posting: (x.publishedAt || "").slice(0, 10), tenggat: "", link: wajib(x.jobUrl, "jobUrl"), isi: rapat(x.descriptionPlain),
     };
   }
+  if (sistem === "workable")
+    return {
+      judul: wajib(x.title, "title"), lokasi: tempat(x.locations), remote: x.telecommuting === true, bentuk: jenis(x.employment_type),
+      posting: (x.published_on || "").slice(0, 10), tenggat: "", link: wajib(x.url, "url"), isi: polos(x.description),
+    };
+  if (sistem === "recruitee")
+    return {
+      judul: wajib(x.title, "title"), lokasi: tempat(x.locations) || x.location || "", remote: x.remote === true, bentuk: jenis(x.employment_type_code),
+      posting: (x.published_at || "").slice(0, 10), tenggat: (x.close_at || "").slice(0, 10), link: wajib(x.careers_url, "careers_url"),
+      isi: rapat(`${polos(x.description)}\n\n${polos(x.requirements)}`),
+    };
   const c = x.categories || {};
   const bagian = (x.lists || []).map((s: any) => `${s.text || ""}\n${polos(s.content)}`);
   return {

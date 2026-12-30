@@ -13,16 +13,16 @@ export function susunIsian(draf: Draf | null, kontak: Kontak | null): Isian[] {
   for (const j of draf?.jawaban ?? []) if (j.kolom && j.isi.trim()) isian.push({ kolom: [j.kolom], isi: j.banyak ? j.isi.split("\n").filter(Boolean) : [j.isi.trim()] });
   if (kontak) {
     // kolom yang sudah dijawab di draf menang; di halaman, kolom yang sudah terisi tidak ditimpa
-    tambah(["first_name"], kontak.depan);
-    tambah(["last_name"], kontak.belakang);
-    tambah(["name", "_systemfield_name"], `${kontak.depan} ${kontak.belakang}`);
-    tambah(["email", "_systemfield_email"], kontak.email);
+    tambah(["first_name", "firstname"], kontak.depan);
+    tambah(["last_name", "lastname"], kontak.belakang);
+    tambah(["name", "_systemfield_name", "candidate.name"], `${kontak.depan} ${kontak.belakang}`);
+    tambah(["email", "_systemfield_email", "candidate.email"], kontak.email);
     tambah(["country"], kontak.negara);
-    tambah(["phone"], kontak.telepon);
+    tambah(["phone", "candidate.phone"], kontak.telepon);
     tambah(["urls[LinkedIn]"], kontak.linkedin);
     tambah(/github\.com/i.test(kontak.situs) ? ["urls[GitHub]", "urls[Github]"] : ["urls[Portfolio]", "urls[Portfolio / Other]", "urls[Other Website]", "urls[Other]"], kontak.situs);
   }
-  if (draf?.surat) tambah(["cover_letter_text", "comments"], draf.surat);
+  if (draf?.surat) tambah(["cover_letter_text", "comments", "cover_letter"], draf.surat);
   return isian;
 }
 

@@ -188,10 +188,12 @@ test("formulir: pertanyaan, alamat, dan isian", () => {
   assert.equal(alamatFormulir({ sistem: "greenhouse", papan: "acme", link: "https://acme.test/karier?gh_jid=12" }), "https://job-boards.greenhouse.io/embed/job_app?for=acme&token=12");
   assert.equal(alamatFormulir({ sistem: "lever", papan: "a", link: "https://jobs.lever.co/a/1?x=1" }), "https://jobs.lever.co/a/1/apply");
   assert.equal(alamatFormulir({ sistem: "ashby", papan: "a", link: "https://jobs.ashbyhq.com/a/1" }), "https://jobs.ashbyhq.com/a/1/application");
+  assert.equal(alamatFormulir({ sistem: "workable", papan: "a", link: "https://apply.workable.com/j/1" }), "https://apply.workable.com/j/1/apply");
+  assert.equal(alamatFormulir({ sistem: "recruitee", papan: "a", link: "https://a.recruitee.com/o/x" }), "https://a.recruitee.com/o/x/c/new");
   const isian = susunIsian({ surat: "S", jawaban: [{ ...p[0]!, isi: "Ya", tanya: "" }, { ...p[0]!, kolom: "question_2", isi: "", tanya: "?" }], formulir: true, usang: false }, KONTAK);
   assert.deepEqual(isian[0], { kolom: ["question_1"], isi: ["Ya"] });
   assert.ok(!JSON.stringify(isian).includes("question_2") && !JSON.stringify(isian).includes("LinkedIn"));
-  assert.deepEqual(isian.at(-1), { kolom: ["cover_letter_text", "comments"], isi: ["S"] });
+  assert.deepEqual(isian.at(-1), { kolom: ["cover_letter_text", "comments", "cover_letter"], isi: ["S"] });
 });
 
 test("kriteria: ditolak kalau keliru, dan langsung menyaring ulang yang sudah terambil", async () => {

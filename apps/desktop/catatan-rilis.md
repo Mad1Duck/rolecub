@@ -7,3 +7,5 @@ Aplikasi Rolecub untuk Windows (64-bit).
 Sesudah terpasang, versi berikutnya diunduh dan dipasang sendiri di latar.
 
 Fitur AI membutuhkan API key Claude milikmu sendiri. Sambungan Gmail masih terbatas untuk penguji yang terdaftar.
+
+Baru di versi ini: pembaruan otomatis di latar, serta lowongan dari Workable dan Recruitee. Pengguna 0.1.0 perlu memasang versi ini sekali secara manual.

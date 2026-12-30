@@ -49,5 +49,7 @@ export function alamatFormulir(lowongan: Alamat): string {
   const link = lowongan.link.replace(/[?#].*$/, "").replace(/\/$/, "");
   if (lowongan.sistem.startsWith("lever")) return `${link}/apply`;
   if (lowongan.sistem === "ashby") return `${link}/application`;
+  if (lowongan.sistem === "workable") return `${link}/apply`;
+  if (lowongan.sistem === "recruitee") return `${link}/c/new`;
   return lowongan.link;
 }

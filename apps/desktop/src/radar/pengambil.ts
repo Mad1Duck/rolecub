@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import { type Db, kode, transaksi } from "../db";
 import type { Kriteria } from "@rolecub/core";
 import { gantiHasil, saringKe } from "./kriteria";
-import { API, daftar, folderIndeks, type Kemajuan, lengkapi, type Papan, UA } from "./papan";
-import { type Mentah, rapikan } from "./seragam";
+import { API, BERAKHIR, daftar, folderIndeks, type Kemajuan, lengkapi, type Papan, UA } from "./papan";
+import { daftarMentah, type Mentah, rapikan } from "./seragam";
 
 const SEKALI = 60;
 const PARALEL = 6;
@@ -18,8 +18,8 @@ export async function ambilPapan(papan: Papan): Promise<Jawaban> {
   try {
     const res = await fetch(API[papan[0]].replace("{}", encodeURIComponent(papan[1])), { headers: UA, signal: AbortSignal.timeout(45_000) });
     if (!res.ok) return { papan, status: String(res.status), lowongan: [] };
-    const d = (await res.json()) as any;
-    return { papan, status: "ok", lowongan: ((Array.isArray(d) ? d : d.jobs) ?? []).map((x: unknown) => rapikan(papan[0], x)).filter(Boolean) };
+    const d = await res.json();
+    return { papan, status: "ok", lowongan: daftarMentah(papan[0], d).map((x) => rapikan(papan[0], x)).filter((x) => x !== null) };
   } catch (error) {
     return { papan, status: (error as Error).name || "Error", lowongan: [] };
   }
@@ -29,13 +29,13 @@ export async function ambilPapan(papan: Papan): Promise<Jawaban> {
 export const prioritas = (benih: number, [sistem, nama]: Papan) => Number(`0x${createHash("sha256").update(`${benih}/${sistem}/${nama.toLowerCase()}`).digest("hex").slice(0, 13)}`) / 16 ** 13;
 
 /** `sampel` = papan berisi lowongan yang diambil; `benih` yang sama memilih perusahaan yang sama. */
-export const UMUM = { sampel: 1000, benih: 1 };
+export const UMUM = { sampel: 1400, benih: 1 };
 export type Umum = typeof UMUM;
 
-export function dikenal(data: string, u: Umum, abaikan: string[] = []): Papan[] {
+export function dikenal(data: string, u: Umum, abaikan: string[] = [], hari = ""): Papan[] {
   const abai = new Set(abaikan.map((x) => x.toLowerCase()));
   return daftar(data)
-    .filter(([s, p]) => s in API && !abai.has(p.toLowerCase()))
+    .filter(([s, p]) => s in API && hari < (BERAKHIR[s] ?? "9999") && !abai.has(p.toLowerCase()))
     .map((p) => [prioritas(u.benih, p), p] as const)
     .sort((a, b) => a[0] - b[0])
     .map(([, p]) => p);
@@ -67,7 +67,7 @@ export class Pengambil {
 
   private belum = (p: Papan) => !this.sudah.has(kunci(p));
   private baru = (p: Papan) => this.belum(p) && !this.dicoba.has(kunci(p));
-  private dikenal = () => dikenal(this.data, this.alat.umum, this.kriteria().abaikan_perusahaan);
+  private dikenal = () => dikenal(this.data, this.alat.umum, this.kriteria().abaikan_perusahaan, this.hari);
   private mendata = (halaman = "") => this.lapor({ kemajuan: `Mendata perusahaan${halaman} · ${this.sudah.size} perusahaan sudah diperiksa` });
 
   private async blok(tugas: Papan[]) {

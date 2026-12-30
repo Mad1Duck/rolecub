@@ -14,7 +14,11 @@ from pathlib import Path
 DATA = Path(__file__).parent / "data"
 UA = {"User-Agent": "rolecub/1.0"}
 SITUS = {"boards.greenhouse.io": "greenhouse", "job-boards.greenhouse.io": "greenhouse",
-         "jobs.lever.co": "lever", "jobs.eu.lever.co": "lever-eu", "jobs.ashbyhq.com": "ashby"}
+         "jobs.lever.co": "lever", "jobs.eu.lever.co": "lever-eu", "jobs.ashbyhq.com": "ashby",
+         "apply.workable.com": "workable", "recruitee.com": "recruitee"}
+# tiap perusahaan punya subdomain sendiri
+SUBDOMAIN = {"recruitee.com"}
+BUKAN_SUBDOMAIN = {"www", "app", "api", "docs", "support", "help", "blog"}
 BUKAN = {"embed", "robots.txt", "favicon.ico", "api", "static", "assets", "_next", "sitemap.xml", "users", "v1", ""}
 
 # HTTPException = jawaban terpotong di tengah jalan, dan itu bukan OSError
@@ -38,7 +42,10 @@ def get(url, coba=5):
 def papan_dari(url):
     """(sistem, papan) dari satu alamat, atau None kalau bukan halaman perusahaan."""
     u = urllib.parse.urlsplit(url)
-    sistem = SITUS.get(u.hostname or "")
+    sub, _, induk = (u.hostname or "").partition(".")
+    if induk in SUBDOMAIN:
+        return None if sub in BUKAN_SUBDOMAIN or not re.fullmatch(r"[a-z0-9-]{2,63}", sub) else (SITUS[induk], sub)
+    sistem = None if u.hostname in SUBDOMAIN else SITUS.get(u.hostname or "")
     if not sistem:
         return None
     nama = urllib.parse.unquote(u.path.split("/")[1] if u.path.count("/") else "").strip()
@@ -75,13 +82,15 @@ def lengkapi(gagal):
     indeks = json.loads(get("https://index.commoncrawl.org/collinfo.json"))[0]["id"]
     folder = DATA / f"cc_{indeks}"
     folder.mkdir(exist_ok=True)
-    alamat = f"https://index.commoncrawl.org/{indeks}-index?url={{}}/*&output=json&fl=url"
+
+    def alamat(host):
+        return f"https://index.commoncrawl.org/{indeks}-index?url={f'*.{host}' if host in SUBDOMAIN else f'{host}/*'}&output=json&fl=url"
     catatan = folder / "halaman.json"
     jumlah = json.loads(catatan.read_text(encoding="utf-8")) if catatan.exists() else {}
     for host in SITUS:
         if host not in jumlah:
             try:
-                jumlah[host] = json.loads(get(alamat.format(host) + "&showNumPages=true"))["pages"]
+                jumlah[host] = json.loads(get(alamat(host) + "&showNumPages=true"))["pages"]
                 tulis(catatan, json.dumps(jumlah))
             except GALAT as e:
                 gagal.append(f"{host}: {e}")
@@ -92,7 +101,7 @@ def lengkapi(gagal):
     yield selesai, len(semua)
     for host, i in kurang:
         try:
-            isi = {papan_dari(json.loads(b)["url"]) for b in get(f"{alamat.format(host)}&page={i}").splitlines()}
+            isi = {papan_dari(json.loads(b)["url"]) for b in get(f"{alamat(host)}&page={i}").splitlines()}
         except urllib.error.HTTPError as e:
             if e.code != 404:   # 404 = halaman ini tidak memuat alamat yang cocok
                 gagal.append(f"{host} halaman {i}: {e}")

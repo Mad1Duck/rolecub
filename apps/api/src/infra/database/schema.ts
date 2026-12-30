@@ -43,7 +43,7 @@ export const lowongan = pgTable(
     /** Dari link-nya (shared/kode.ts), sama dengan kode di aplikasi desktop. */
     id: text("id").primaryKey(),
     link: text("link").notNull(),
-    /** greenhouse, lever, lever-eu, ashby */
+    /** greenhouse, lever, lever-eu, ashby, workable, recruitee */
     sistem: text("sistem").notNull(),
     perusahaan: text("perusahaan").notNull(),
     judul: text("judul").notNull(),

@@ -25,7 +25,7 @@ const DIPERIKSA = "gmail_diperiksa";
 export type Klien = { id: string; rahasia: string };
 type Lacak = { id: string; papan: string; judul: string; dilamar_pada: string | null; kata: string | null };
 
-const LOKER = ["greenhouse.io", "greenhouse-mail.io", "lever.co", "ashbyhq.com"];
+const LOKER = ["greenhouse.io", "greenhouse-mail.io", "lever.co", "ashbyhq.com", "workable.com", "workablemail.com", "recruitee.com"];
 const IKLAN = ["linkedin.com", "indeed.com", "glassdoor.com", "jobstreet.com", "glints.com"];
 /** Nama papan sering berupa kode: "acme-labs", "acmecareers". */
 export const kataAwal = (papan: string) => papan.replace(/[-_.+%]+/g, " ").replace(/(?<=\w{3}) ?(careers?|jobs|hq|inc)$/i, "").trim() || papan;

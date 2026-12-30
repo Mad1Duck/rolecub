@@ -8,8 +8,12 @@ export const API = {
   lever: "https://api.lever.co/v0/postings/{}?mode=json",
   "lever-eu": "https://api.eu.lever.co/v0/postings/{}?mode=json",
   ashby: "https://api.ashbyhq.com/posting-api/job-board/{}",
+  workable: "https://apply.workable.com/api/v1/widget/accounts/{}?details=true",
+  recruitee: "https://{}.recruitee.com/api/offers/",
 } as const;
 export type Sistem = keyof typeof API;
+/** Mulai tanggal ini Recruitee mewajibkan token milik perusahaannya: https://docs.recruitee.com/reference/authentication-1 */
+export const BERAKHIR: Partial<Record<Sistem, string>> = { recruitee: "2027-02-10" };
 export type Papan = readonly [sistem: Sistem, nama: string];
 
 export const UA = { "User-Agent": "rolecub/1.0" };
@@ -19,7 +23,12 @@ const SITUS: Record<string, Sistem> = {
   "jobs.lever.co": "lever",
   "jobs.eu.lever.co": "lever-eu",
   "jobs.ashbyhq.com": "ashby",
+  "apply.workable.com": "workable",
+  "recruitee.com": "recruitee",
 };
+/** Tiap perusahaan punya subdomain sendiri. */
+const SUBDOMAIN = new Set(["recruitee.com"]);
+const BUKAN_SUBDOMAIN = new Set(["www", "app", "api", "docs", "support", "help", "blog"]);
 const BUKAN = new Set(["embed", "robots.txt", "favicon.ico", "api", "static", "assets", "_next", "sitemap.xml", "users", "v1", ""]);
 
 export class GalatHttp extends Error {
@@ -46,7 +55,10 @@ export async function ambilTeks(url: string, coba = 5): Promise<string> {
 export function papanDari(alamat: string): Papan | null {
   try {
     const u = new URL(alamat);
-    const sistem = SITUS[u.hostname];
+    const [sub = "", ...sisa] = u.hostname.split(".");
+    const induk = sisa.join(".");
+    if (SUBDOMAIN.has(induk)) return BUKAN_SUBDOMAIN.has(sub) || !/^[a-z0-9-]{2,63}$/.test(sub) ? null : [SITUS[induk]!, sub];
+    const sistem = SUBDOMAIN.has(u.hostname) ? undefined : SITUS[u.hostname];
     if (!sistem) return null;
     let nama = decodeURIComponent(u.pathname.split("/")[1] ?? "").trim();
     if (nama === "embed") nama = (u.searchParams.get("for") ?? "").trim();
@@ -86,7 +98,7 @@ export async function* lengkapi(data: string, gagal: string[], teks = ambilTeks,
   const indeks = JSON.parse(await teks("https://index.commoncrawl.org/collinfo.json"))[0].id as string;
   const folder = path.join(data, `cc_${indeks}`);
   fs.mkdirSync(folder, { recursive: true });
-  const alamat = (host: string) => `https://index.commoncrawl.org/${indeks}-index?url=${host}/*&output=json&fl=url`;
+  const alamat = (host: string) => `https://index.commoncrawl.org/${indeks}-index?url=${SUBDOMAIN.has(host) ? `*.${host}` : `${host}/*`}&output=json&fl=url`;
   const catatan = path.join(folder, "halaman.json");
   const jumlah: Record<string, number> = fs.existsSync(catatan) ? JSON.parse(fs.readFileSync(catatan, "utf-8")) : {};
   for (const host of Object.keys(SITUS)) {
