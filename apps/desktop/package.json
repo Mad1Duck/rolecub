@@ -1,7 +1,7 @@
 {
   "name": "rolecub-desktop",
   "productName": "Rolecub",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Mencari lowongan remote, menilai kecocokannya dengan CV, dan menyiapkan lamaran.",
   "author": "Rolecub",
   "private": true,
@@ -12,7 +12,8 @@
     "start": "bun run build && electron .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "tsx --test test/*.test.ts",
-    "dist": "bun run build && electron-builder --publish never"
+    "dist": "bun run build && electron-builder --publish never",
+    "rilis": "node scripts/rilis.mjs"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
@@ -20,6 +21,7 @@
     "@types/node": "^24.0.0",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
+    "electron-updater": "6.8.11",
     "entities": "^6.0.1",
     "esbuild": "^0.28.2",
     "hono": "^4.6.14",
@@ -43,6 +45,13 @@
       "en-US",
       "id"
     ],
+    "afterPack": "scripts/setelah-kemas.cjs",
+    "artifactName": "Rolecub-Setup.${ext}",
+    "publish": {
+      "provider": "github",
+      "owner": "Mad1Duck",
+      "repo": "rolecub"
+    },
     "win": {
       "target": "nsis"
     },

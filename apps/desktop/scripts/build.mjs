@@ -20,6 +20,7 @@ execFileSync("bun", ["x", "vite", "build", "--logLevel", "warn", "--outDir", "..
 await build({
   entryPoints: { main: "src/main.ts", preload: "src/preload.ts", radar: "src/radar/proses.ts" },
   bundle: true,
+  minify: true,
   platform: "node",
   format: "cjs",
   target: "node24",

@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { app, BrowserWindow, dialog, Menu, powerMonitor, protocol, safeStorage, session, shell, Tray, utilityProcess } from "electron";
+import { autoUpdater } from "electron-updater";
 import type { Pengguna } from "@rolecub/core";
 import { Ai, type Brankas } from "./ai/ai";
 import { Akun } from "./akun";
@@ -9,6 +10,7 @@ import { buatApp } from "./app";
 import { bukaDb, type Db, setelan } from "./db";
 import { FormulirJendela } from "./formulir-jendela";
 import { Gmail, type Klien } from "./gmail/gmail";
+import { ambilPenanda, Pembaruan } from "./pembaruan";
 import { pindahkanToml } from "./radar/kriteria";
 import type { PesanRadar } from "./radar/proses";
 import { type Jalankan, Radar } from "./radar/radar";
@@ -66,7 +68,7 @@ function tutupDb(db: Db) {
 }
 
 /** Data dan pekerjaan milik satu akun, atau milik laptop ini kalau tanpa akun. */
-function bukaProfil(akun: Akun, siapa: Pengguna | null) {
+function bukaProfil(akun: Akun, pembaruan: Pembaruan, siapa: Pengguna | null) {
   const pusat = app.getPath("userData");
   const folder = siapa ? folderAkun(siapa) : pusat;
   const berkas = path.join(folder, "rolecub.db");
@@ -95,7 +97,12 @@ function bukaProfil(akun: Akun, siapa: Pengguna | null) {
     sumber,
     gmail,
     formulir,
-    server: buatApp({ db, sumber, ai, lamar: formulir, gmail, akun }),
+    server: buatApp({ db, sumber, ai, lamar: formulir, gmail, akun, pembaruan }),
+    sibuk() {
+      const { membaca, menilai, menyusun, menyusul } = ai.status();
+      const surat = gmail.status();
+      return membaca || !!(menilai.length + menyusun.length + menyusul.length) || surat.memeriksa || surat.menunggu || !!formulir.status() || sumber.status().berjalan;
+    },
     tutup() {
       formulir.tutup();
       sumber.tutup();
@@ -107,6 +114,10 @@ function bukaProfil(akun: Akun, siapa: Pengguna | null) {
 const folderAkun = (siapa: Pengguna) => path.join(app.getPath("userData"), "akun", siapa.id);
 
 function mulai() {
+  const penanda = path.join(app.getPath("userData"), "habis-diperbarui");
+  // yang dijalankan langsung dari foldernya, tanpa pemasang, tidak diperbarui
+  const terpasang = app.isPackaged && fs.existsSync(path.join(path.dirname(app.getPath("exe")), `Uninstall ${app.name}.exe`));
+  const pembaruan = new Pembaruan({ pengunduh: terpasang ? autoUpdater : null, penanda, siarkan: (status) => jendela?.webContents.send("siaran", "/pembaruan", status) });
   const akun = new Akun({
     server: SERVER,
     berkas: path.join(app.getPath("userData"), "akun.json"),
@@ -118,7 +129,7 @@ function mulai() {
       // masuk lagi ke akun yang sama: datanya tidak perlu dibuka ulang
       if (siapa?.id !== profil.siapa?.id) {
         profil.tutup();
-        profil = bukaProfil(akun, siapa);
+        profil = bukaProfil(akun, pembaruan, siapa);
         // sesudah jawaban ke halaman yang lama terkirim
         setTimeout(() => jendela?.webContents.reload(), 100);
       }
@@ -133,7 +144,7 @@ function mulai() {
       fs.promises.rm(folderAkun(siapa), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch((error) => console.error("Folder akun belum terhapus:", error));
     },
   });
-  let profil = bukaProfil(akun, akun.akun());
+  let profil = bukaProfil(akun, pembaruan, akun.akun());
 
   protocol.handle("app", (request) => {
     const { host, pathname } = new URL(request.url);
@@ -198,10 +209,11 @@ function mulai() {
     profil.tutup();
   });
 
-  if (!process.argv.includes("--tersembunyi")) bukaJendela();
+  if (!ambilPenanda(penanda) && !process.argv.includes("--tersembunyi")) bukaJendela();
   const periksa = () => {
     profil.sumber.periksa();
     profil.gmail.periksa();
+    pembaruan.periksa(!jendela?.isVisible() && !akun.status().menunggu && !profil.sibuk());
   };
   periksa();
   setInterval(periksa, PERIKSA_JADWAL);

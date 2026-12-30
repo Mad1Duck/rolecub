@@ -8,6 +8,7 @@ import type { Akun } from "./akun";
 import type { Db } from "./db";
 import { Galat } from "./galat";
 import type { Gmail } from "./gmail/gmail";
+import type { Pembaruan } from "./pembaruan";
 import { daftar, detail, hapusLamaran, simpanLamaran } from "./lowongan";
 import { bacaKriteria } from "./radar/kriteria";
 import type { Sumber } from "./radar/radar";
@@ -35,7 +36,7 @@ async function badan<S extends z.ZodType>(c: Context, skema: S): Promise<z.infer
   return hasil.data;
 }
 
-export function buatApp({ db, sumber, ai, lamar, gmail, akun }: { db: Db; sumber: Sumber; ai: Ai; lamar: Lamar; gmail: Gmail; akun: Pick<Akun, "status" | "masuk" | "berhenti" | "keluar" | "hapus"> }) {
+export function buatApp({ db, sumber, ai, lamar, gmail, akun, pembaruan }: { db: Db; sumber: Sumber; ai: Ai; lamar: Lamar; gmail: Gmail; akun: Pick<Akun, "status" | "masuk" | "berhenti" | "keluar" | "hapus">; pembaruan: Pick<Pembaruan, "status" | "pasang"> }) {
   const app = new Hono().basePath("/api/v1");
   const id = (c: Context) => c.req.param("id")!;
 
@@ -63,6 +64,14 @@ export function buatApp({ db, sumber, ai, lamar, gmail, akun }: { db: Db; sumber
   app.delete("/akun/masuk", (c) => c.json(akun.berhenti()));
   app.delete("/akun/sesi", async (c) => c.json(await akun.keluar()));
   app.delete("/akun/saya", async (c) => c.json(await akun.hapus()));
+
+  app.get("/pembaruan", (c) => c.json(pembaruan.status()));
+  app.post("/pembaruan", (c) => {
+    if (!pembaruan.status().siap) throw new Galat(409, "Belum ada versi baru yang siap dipasang");
+    // sesudah jawabannya terkirim
+    setTimeout(() => pembaruan.pasang(), 100);
+    return c.body(null, 204);
+  });
 
   app.get("/radar", (c) => c.json(sumber.status()));
   app.post("/radar", (c) => c.json(sumber.mulai(), 202));

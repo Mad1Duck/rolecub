@@ -5,3 +5,4 @@ export * from "./akun";
 export * from "./gmail";
 export * from "./saring";
 export type { Kriteria, Pencarian } from "./kriteria";
+export * from "./pembaruan";
