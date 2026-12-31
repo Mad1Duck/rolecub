@@ -1,9 +1,11 @@
 /** Menyeragamkan lowongan dari tiap sistem. Saringannya di @rolecub/core. */
-import { ada, type Bentuk, kata } from "@rolecub/core";
+import { ada, type Bentuk, type Bursa, kata } from "@rolecub/core";
 import { decodeHTML } from "entities";
 import type { Sistem } from "./papan";
 
 export type Mentah = { judul: string; lokasi: string; remote: boolean; bentuk: Bentuk | ""; posting: string; tenggat: string; link: string; isi: string };
+/** Dari situs lowongan: perusahaannya berbeda-beda. */
+export type MentahBursa = Mentah & { perusahaan: string };
 
 /** Buang spasi berlebih; paling banyak satu baris kosong, dan poin-poin berurutan tanpa baris kosong. */
 export const rapat = (teks?: string | null) =>
@@ -114,4 +116,31 @@ function baca(sistem: Sistem, x: any): Mentah | null {
 export function rapikan(sistem: Sistem, x: unknown): Mentah | null {
   const b = baca(sistem, x);
   return b && { ...b, bentuk: b.bentuk || bentukJudul(b.judul) };
+}
+
+/** Negara yang boleh melamar. Daftarnya bisa puluhan, dan yang diambil selalu terbuka untuk Indonesia. */
+const negara = (n: string[]) => (!n.length ? "Worldwide" : n.length > 6 && n.includes("Indonesia") ? `Indonesia dan ${n.length - 1} negara lain` : n.join(", "));
+const hariDari = (detik: number) => new Date(detik * 1000).toISOString().slice(0, 10);
+const baris = (teks?: string | null) => rapat(decodeHTML(teks ?? "").replace(/\s+/g, " "));
+
+function bacaBursa(sistem: Bursa, x: any): MentahBursa {
+  if (sistem === "himalayas")
+    return {
+      perusahaan: wajib(x.companyName, "companyName"), judul: wajib(x.title, "title"), lokasi: negara(x.locationRestrictions ?? []), remote: true, bentuk: jenis(x.employmentType),
+      posting: hariDari(x.pubDate), tenggat: "", link: wajib(x.applicationLink, "applicationLink"), isi: polos(x.description),
+    };
+  if (sistem === "jobicy")
+    return {
+      perusahaan: baris(wajib(x.companyName, "companyName")), judul: baris(wajib(x.jobTitle, "jobTitle")), lokasi: baris(x.jobGeo), remote: true, bentuk: jenis((x.jobType ?? []).join(" ")),
+      posting: (x.pubDate || "").slice(0, 10), tenggat: "", link: wajib(x.url, "url"), isi: polos(x.jobDescription),
+    };
+  return {
+    perusahaan: baris(wajib(x.company, "company")), judul: baris(wajib(x.position, "position")), lokasi: baris(x.location), remote: true, bentuk: "",
+    posting: (x.date || "").slice(0, 10), tenggat: "", link: wajib(x.url, "url"), isi: polos(x.description),
+  };
+}
+
+export function rapikanBursa(sistem: Bursa, x: unknown): MentahBursa {
+  const b = bacaBursa(sistem, x);
+  return { ...b, bentuk: b.bentuk || bentukJudul(b.judul) };
 }

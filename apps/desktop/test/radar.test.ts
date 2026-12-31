@@ -3,13 +3,15 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { type Kriteria, saring, statusLokasi } from "@rolecub/core";
+import { type Bursa, type Kriteria, saring, statusLokasi } from "@rolecub/core";
 import { bukaDb } from "../src/db";
+import { daftar as daftarLowongan } from "../src/lowongan";
+import { halaman } from "../src/radar/bursa";
 import { bacaKriteria, pindahkanToml, tulisKriteria } from "../src/radar/kriteria";
 import { daftar as daftarPapan, lengkapi, type Papan, papanDari } from "../src/radar/papan";
 import { dikenal, Pengambil, simpan } from "../src/radar/pengambil";
 import { jadwalTerakhir, Radar } from "../src/radar/radar";
-import { bentukJudul, daftarMentah, polos, rapikan } from "../src/radar/seragam";
+import { bentukJudul, daftarMentah, polos, rapikan, rapikanBursa } from "../src/radar/seragam";
 
 const P = { nama: "x", judul: ["product designer"], judul_dikecualikan: ["intern"], bentuk: ["full-time" as const], menerima: ["apac", "asia", "global"], umur_maksimal_hari: 30 };
 const B = { judul: "Senior Product Designer", posting: "2026-12-20", remote: true, bentuk: "full-time" as const, lokasi: "Remote, Global", link: "u" };
@@ -155,6 +157,48 @@ test("hasil masuk sebelum daftar lengkap, sampelnya tetap, dan tidak ada yang di
   for (const p of dikenal(s.data, UMUM).slice(0, 40)) assert.ok(s.diambil.includes(p.join("/")));
   assert.equal(new Set(s.diambil).size, s.diambil.length);
   assert.equal((s.db.prepare("SELECT count(*) n FROM hasil").get() as any).n, s.diambil.length);
+});
+
+test("situs lowongan: disimpan per halaman, yang putus dicoba sekali lagi, dan tampil dengan nama perusahaannya", async (t) => {
+  const s = siapkan(t);
+  const dibuka: string[] = [];
+  const x = { companyName: "Acme", title: "Designer", locationRestrictions: [], employmentType: "Full Time", pubDate: 1798600000, applicationLink: "https://h.test/1?utm_source=api", description: "<p>Isi</p>" };
+  await new Pengambil(s.db, s.data, () => ({ ...ATUR, pencarian: [{ ...ATUR.pencarian[0]!, menerima: ["worldwide"] }] }), HARI, (k) => s.laporan.push(k), {
+    umum: { ...UMUM, bursa: ["himalayas", "remoteok"] },
+    halaman: async function* (sistem) {
+      dibuka.push(sistem);
+      if (sistem === "himalayas") return yield [x, { ...x, companyName: "Buang", applicationLink: "https://h.test/2" }];
+      yield [{ company: "Lain", position: "Designer", location: "Worldwide", date: "2026-12-29T00:00:00Z", url: "https://r.test/1" }];
+      if (dibuka.length === 2) throw new Error("putus");
+    },
+    ambil: async (papan) => ({ papan, status: "ok", lowongan: [] }),
+    indeks: async function* () {
+      fs.mkdirSync(path.join(s.data, "cc_A"));
+      fs.writeFileSync(path.join(s.data, "cc_A", "a_0.txt"), "ashby\tb");
+      yield [1, 1];
+    },
+  }).jalan();
+  assert.deepEqual(dibuka, ["himalayas", "remoteok", "remoteok"]);
+  assert.deepEqual(daftarLowongan(s.db).map((b) => [b.perusahaan, b.sistem, b.lokasi, b.posting, b.link]), [
+    ["Lain", "remoteok", "Worldwide", "2026-12-29", "https://r.test/1"],
+    ["Acme", "himalayas", "Worldwide", "2026-12-30", "https://h.test/1?utm_source=api"],
+  ].sort((a, b) => b[3]!.localeCompare(a[3]!)));
+});
+
+test("halaman situs lowongan dan bentuk isinya", async () => {
+  const baca = async (sistem: Bursa) => {
+    const isi: unknown[] = [];
+    const ambil = async (url: string) => (url.includes("remoteok") ? [{ legal: "x" }, { position: "T" }] : url.includes("himalayas") ? { jobs: url.endsWith("page=3") ? [] : [url.at(-1)] } : { jobs: [url.split("cursor=")[1] ?? ""], nextCursor: url.includes("cursor") ? null : "k/1" });
+    for await (const h of halaman(sistem, { ambil, tunggu: async () => {} })) isi.push(...h);
+    return isi;
+  };
+  assert.deepEqual(await baca("remoteok"), [{ position: "T" }]);
+  assert.deepEqual(await baca("himalayas"), ["1", "2"]);
+  assert.deepEqual(await baca("jobicy"), ["", "k%2F1"]);
+  const h = (locationRestrictions: string[]) => rapikanBursa("himalayas", { companyName: "A", title: "T", locationRestrictions, employmentType: "Contractor", pubDate: 1798700000, applicationLink: "u" });
+  assert.deepEqual([h([]).lokasi, h(["Indonesia", "Vietnam"]).lokasi, h(["A", "B", "C", "D", "E", "F", "Indonesia"]).lokasi, h([]).bentuk], ["Worldwide", "Indonesia, Vietnam", "Indonesia dan 6 negara lain", "kontrak"]);
+  const j = rapikanBursa("jobicy", { companyName: "A &amp; B", jobTitle: "T", jobGeo: "APAC,  Canada", jobType: ["Part-Time"], pubDate: "2026-12-31T07:55:14+00:00", url: "u" });
+  assert.deepEqual([j.perusahaan, j.lokasi, j.bentuk, j.posting], ["A & B", "APAC, Canada", "part-time", "2026-12-31"]);
 });
 
 test("pengambilan yang terputus dilanjutkan tanpa mengulang", async (t) => {

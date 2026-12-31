@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import bursa
 import papan
 import radar
 
@@ -68,6 +69,42 @@ class Cicil(unittest.TestCase):
         self.assertEqual(self.diambil[:2], [("lever", "Acme"), ("ashby", "Buang")])
         self.assertLessEqual({s for s, _ in self.diambil}, {"lever", "ashby", "greenhouse"})
         self.assertEqual(len(self.diambil), len(set(self.diambil)))
+
+    def test_situs_lowongan_disimpan_per_halaman_dan_yang_putus_dicoba_sekali_lagi(self):
+        x = {"companyName": "Acme", "title": "Designer", "locationRestrictions": [], "employmentType": "Full Time", "pubDate": 1798700000, "applicationLink": "https://h.test/1?utm_source=api", "description": "<p>Isi</p>"}
+        dibuka = []
+
+        def halaman(sistem):
+            dibuka.append(sistem)
+            if sistem == "himalayas":
+                yield [x, {**x, "companyName": "Lain", "applicationLink": "https://h.test/2"}]
+            else:
+                yield [{"company": "Acme", "position": "Designer", "location": "Worldwide", "date": "2026-12-29T00:00:00Z", "url": "https://r.test/1", "description": ""}]
+                if dibuka.count(sistem) == 1:
+                    raise OSError("putus")
+        atur = {**ATUR, "umum": {**ATUR["umum"], "sumber": ["ashby", "himalayas", "remoteok"]}}
+        laporan = []
+        with mock.patch.object(bursa, "halaman", halaman), mock.patch.object(radar.sys, "stderr"):
+            radar.Pengambil(self.db, atur, "2026-12-31", laporan.append, radar.baris_remote).jalan()
+        self.assertEqual(dibuka, ["himalayas", "remoteok", "remoteok"])
+        hasil = next(k["hasil"] for k in laporan if "hasil" in k)
+        self.assertEqual({(b["perusahaan"], b["sistem"], b["lokasi"], b["bentuk"], b["posting"], b["isi"]) for b in hasil}, {(p, "himalayas", "Worldwide", "full-time", "2026-12-31", "Isi") for p in ("Acme", "Lain")})
+        self.assertEqual({(r["sistem"], r["status"], r["jumlah"]) for r in self.db.execute("SELECT * FROM papan WHERE sistem IN ('himalayas','remoteok')")}, {("himalayas", "ok", 2), ("remoteok", "ok", 1)})
+
+    def test_halaman_situs_lowongan(self):
+        alamat = []
+
+        def ambil(url):
+            alamat.append(url)
+            if "remoteok" in url:
+                return [{"legal": "x"}, {"position": "T"}]
+            if "himalayas" in url:
+                return {"jobs": [] if url.endswith("page=3") else [url[-1]]}
+            return {"jobs": ["a"], "nextCursor": None if "cursor" in url else "k/1"}
+        self.assertEqual(list(bursa.halaman("remoteok", ambil)), [[{"position": "T"}]])
+        self.assertEqual(list(bursa.halaman("himalayas", ambil)), [["1"], ["2"]])
+        self.assertEqual(len(list(bursa.halaman("jobicy", ambil))), 2)
+        self.assertTrue(alamat[-1].endswith("&cursor=k/1"))
 
     def test_dilanjutkan_tanpa_mengulang(self):
         self.mati = {"jobs.ashbyhq.com_1"}

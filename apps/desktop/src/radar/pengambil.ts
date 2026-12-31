@@ -1,17 +1,18 @@
 /** Mengambil lowongan dari sampel perusahaan dan menyimpan yang lolos saringan sedikit demi sedikit. Yang terputus dilanjutkan pada hari yang sama. */
 import { createHash } from "node:crypto";
 import { type Db, kode, transaksi } from "../db";
-import { alamatApi, type Kriteria } from "@rolecub/core";
+import { alamatApi, BURSA, type Bursa, type Kriteria } from "@rolecub/core";
+import { halaman } from "./bursa";
 import { gantiHasil, saringKe } from "./kriteria";
 import { API, BERAKHIR, daftar, folderIndeks, type Kemajuan, lengkapi, type Papan, UA } from "./papan";
-import { daftarMentah, type Mentah, rapikan } from "./seragam";
+import { daftarMentah, type Mentah, type MentahBursa, rapikan, rapikanBursa } from "./seragam";
 
 const SEKALI = 60;
 const PARALEL = 6;
 
 type Jawaban = { papan: Papan; status: string; lowongan: Mentah[] };
 export type Kabar = { kemajuan: string } | { tersimpan: number };
-const kunci = ([sistem, nama]: Papan) => `${sistem}\t${nama}`;
+const kunci = ([sistem, nama]: readonly [string, string]) => `${sistem}\t${nama}`;
 const beres = (status: string) => status === "ok" || status === "404";
 
 export async function ambilPapan(papan: Papan): Promise<Jawaban> {
@@ -29,8 +30,8 @@ export async function ambilPapan(papan: Papan): Promise<Jawaban> {
 export const prioritas = (benih: number, [sistem, nama]: Papan) => Number(`0x${createHash("sha256").update(`${benih}/${sistem}/${nama.toLowerCase()}`).digest("hex").slice(0, 13)}`) / 16 ** 13;
 
 /** `sampel` = papan berisi lowongan yang diambil; `benih` yang sama memilih perusahaan yang sama. */
-export const UMUM = { sampel: 1400, benih: 1 };
-export type Umum = typeof UMUM;
+export type Umum = { sampel: number; benih: number; bursa?: Bursa[] };
+export const UMUM: Umum = { sampel: 1400, benih: 1, bursa: Object.keys(BURSA) as Bursa[] };
 
 export function dikenal(data: string, u: Umum, abaikan: string[] = [], hari = ""): Papan[] {
   const abai = new Set(abaikan.map((x) => x.toLowerCase()));
@@ -41,15 +42,16 @@ export function dikenal(data: string, u: Umum, abaikan: string[] = [], hari = ""
     .map(([, p]) => p);
 }
 
-export function simpan(db: Db, { papan: [sistem, nama], status, lowongan }: Jawaban, hari: string) {
+type Tersimpan = { papan: readonly [sistem: string, nama: string]; status: string; lowongan: (Mentah & Partial<MentahBursa>)[] };
+export function simpan(db: Db, { papan: [sistem, nama], status, lowongan }: Tersimpan, hari: string) {
   db.prepare("INSERT OR REPLACE INTO papan VALUES(?,?,?,?,?)").run(sistem, nama, hari, status, lowongan.length);
   const masuk = db.prepare(`INSERT INTO lowongan(link,sistem,papan,judul,lokasi,remote,bentuk,posting,tenggat,isi,pertama,terakhir,id) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?11,?12)
     ON CONFLICT(link) DO UPDATE SET judul=?4,lokasi=?5,remote=?6,bentuk=?7,posting=?8,tenggat=?9,isi=?10,terakhir=?11`);
   // isi hanya untuk calon yang akan dibaca, supaya berkasnya kecil
-  for (const b of lowongan) masuk.run(b.link, sistem, nama, b.judul, b.lokasi, b.remote ? 1 : 0, b.bentuk, b.posting, b.tenggat, b.remote ? b.isi : "", hari, kode(b.link));
+  for (const b of lowongan) masuk.run(b.link, sistem, b.perusahaan ?? nama, b.judul, b.lokasi, b.remote ? 1 : 0, b.bentuk, b.posting, b.tenggat, b.remote ? b.isi : "", hari, kode(b.link));
 }
 
-type Alat = { umum: Umum; ambil: typeof ambilPapan; indeks: (gagal: string[]) => AsyncGenerator<Kemajuan> };
+type Alat = { umum: Umum; ambil: typeof ambilPapan; halaman: (sistem: Bursa) => AsyncIterable<unknown[]>; indeks: (gagal: string[]) => AsyncGenerator<Kemajuan> };
 
 export class Pengambil {
   private readonly sudah: Map<string, number>;
@@ -60,7 +62,7 @@ export class Pengambil {
 
   /** `kriteria` dibaca ulang tiap kali dipakai, karena bisa diubah selagi pengambilan berjalan. */
   constructor(private db: Db, private data: string, private kriteria: () => Kriteria, private hari: string, private lapor: (kabar: Kabar) => void, alat: Partial<Alat> = {}) {
-    this.alat = { umum: UMUM, ambil: ambilPapan, indeks: (gagal) => lengkapi(data, gagal), ...alat };
+    this.alat = { umum: UMUM, ambil: ambilPapan, halaman, indeks: (gagal) => lengkapi(data, gagal), ...alat };
     const baris = db.prepare("SELECT sistem, papan, jumlah FROM papan WHERE hari=? AND status IN ('ok','404')").all(hari) as { sistem: Papan[0]; papan: string; jumlah: number }[];
     this.sudah = new Map(baris.map((r) => [kunci([r.sistem, r.papan]), r.jumlah]));
   }
@@ -89,6 +91,32 @@ export class Pengambil {
     if (tersimpan) this.lapor({ tersimpan });
   }
 
+  /** Situs lowongan, disimpan tiap halaman. Yang gagal tidak menghentikan pengambilan dari perusahaan. */
+  private async ambilBursa() {
+    for (const sistem of this.alat.umum.bursa ?? []) {
+      const papan = [sistem, sistem] as const;
+      if (this.sudah.has(kunci(papan))) continue;
+      this.lapor({ kemajuan: `Mengambil lowongan dari ${BURSA[sistem].nama}` });
+      let jumlah = 0;
+      let status = "ok";
+      try {
+        for await (const mentah of this.alat.halaman(sistem)) {
+          const lowongan = mentah.map((x) => rapikanBursa(sistem, x));
+          jumlah += lowongan.length;
+          const tersimpan = transaksi(this.db, () => {
+            simpan(this.db, { papan, status: "sebagian", lowongan }, this.hari);
+            return saringKe(this.db, lowongan.map((b) => ({ ...b, id: kode(b.link), papan: b.perusahaan })), this.kriteria(), this.hari);
+          });
+          if (tersimpan) this.lapor({ tersimpan });
+        }
+        this.sudah.set(kunci(papan), jumlah);
+      } catch (error) {
+        status = (error as Error).message || "Error";
+      }
+      this.db.prepare("UPDATE papan SET status=?, jumlah=? WHERE sistem=? AND papan=?").run(status, jumlah, sistem, sistem);
+    }
+  }
+
   /** Selagi daftar belum lengkap: ambil papan yang sudah dikenal yang nantinya juga masuk sampel. */
   private async cicil([selesai, total]: Kemajuan) {
     const { sampel, benih } = this.alat.umum;
@@ -110,6 +138,7 @@ export class Pengambil {
     const { sampel } = this.alat.umum;
     const gagal: string[] = [];
     this.lapor({ kemajuan: "Menyiapkan daftar perusahaan" });
+    await this.ambilBursa();
 
     const antre: (Kemajuan | null)[] = [];
     let bangunkan = () => {};
@@ -149,6 +178,7 @@ export class Pengambil {
       isi += blok.filter((p) => (this.sudah.get(kunci(p)) ?? 0) > 0).length;
       this.lapor({ kemajuan: `Mengambil lowongan: ${Math.min(isi, sampel)} dari ${sampel} perusahaan` });
     }
+    await this.ambilBursa(); // yang tadi gagal dicoba sekali lagi
     const n = this.db.prepare("SELECT count(*) semua, coalesce(sum(status='ok'),0) ok, coalesce(sum(status='404'),0) hilang FROM papan WHERE hari=?").get(this.hari) as { semua: number; ok: number; hilang: number };
     const rusak = n.semua - n.ok - n.hilang;
     if (n.ok <= rusak) throw new Error(`Kebanyakan perusahaan tidak bisa dihubungi (${rusak} gagal, ${n.ok} berhasil). Hasil lama dipertahankan.`);

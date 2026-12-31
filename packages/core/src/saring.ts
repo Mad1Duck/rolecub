@@ -1,6 +1,7 @@
 /** Saringan lowongan: aturan yang sama di server dan di aplikasi desktop. */
 import type { Kriteria, Pencarian } from "./kriteria";
-import type { Status } from "./lowongan";
+import type { Lowongan, Status } from "./lowongan";
+import { BURSA } from "./papan";
 
 /** Huruf kecil tanpa tanda baca, diapit spasi, supaya "asia" tidak cocok dengan "Malaysia". */
 export const kata = (teks?: string | null) => ` ${(teks ?? "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase()} `;
@@ -34,4 +35,16 @@ export function saringSemua(b: Calon, { pencarian, abaikan_perusahaan }: Kriteri
     const status = saring(b, p, hari);
     return status ? [{ pencarian: p.nama, status }] : [];
   });
+}
+
+const URUTAN = Object.keys(BURSA);
+const rapat = (teks: string) => kata(teks).replaceAll(" ", "");
+const kunciKembar = (b: Pick<Lowongan, "perusahaan" | "judul">) => `${rapat(kata(b.perusahaan).replace(/ (inc|llc|ltd|gmbh|corp|limited) $/, ""))}/${rapat(b.judul)}`;
+
+/** Lowongan yang sama sering dimuat ulang situs lowongan. Yang dari halaman karier perusahaannya didahulukan; yang dilacak pengguna tidak pernah dibuang. */
+export function tanpaKembar<T extends Pick<Lowongan, "sistem" | "perusahaan" | "judul" | "lamaran">>(baris: T[]): T[] {
+  // indexOf: halaman karier -1, jadi selalu paling dulu
+  const terbaik = new Map<string, number>();
+  for (const b of baris) terbaik.set(kunciKembar(b), Math.min(URUTAN.indexOf(b.sistem), terbaik.get(kunciKembar(b)) ?? 99));
+  return baris.filter((b) => b.lamaran || URUTAN.indexOf(b.sistem) === terbaik.get(kunciKembar(b)));
 }

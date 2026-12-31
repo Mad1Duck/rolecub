@@ -1,4 +1,4 @@
-import { type DetailLowongan, hariIni, type IsiLowongan, type Lamaran, type LowonganServer, saringSemua } from "@rolecub/core";
+import { type DetailLowongan, hariIni, type IsiLowongan, type Lamaran, type LowonganServer, saringSemua, tanpaKembar } from "@rolecub/core";
 import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { HttpException, Injectable, Singleton } from "hono-forge";
 import { DB, type Db } from "@app/config/tokens";
@@ -27,9 +27,10 @@ export class LowonganService {
       .where(or(kriteria ? buka : undefined, isNotNull(lamaran.tahap)))
       .orderBy(desc(lowongan.posting), asc(lowongan.perusahaan), asc(lowongan.id));
     const hari = hariIni();
-    return baris
+    const tampil = baris
       .map(({ buka, ...b }) => ({ ...b, lamaran: b.lamaran as Lamaran | null, kecocokan: null, hasil: kriteria && buka ? saringSemua({ ...b, remote: true }, kriteria, hari) : [] }))
       .filter((b) => b.lamaran || b.hasil.length);
+    return tanpaKembar(tampil);
   }
 
   isi(id: string[]): Promise<IsiLowongan[]> {

@@ -9,7 +9,15 @@ export const API = {
 } as const;
 export type Sistem = keyof typeof API;
 export const NAMA_SISTEM: Record<Sistem, string> = { greenhouse: "Greenhouse", lever: "Lever", "lever-eu": "Lever", ashby: "Ashby", workable: "Workable", recruitee: "Recruitee" };
-export const namaSistem = (sistem: string) => NAMA_SISTEM[sistem as Sistem] ?? sistem;
+/** Situs lowongan yang memuat banyak perusahaan. Syarat API-nya: sumbernya disebut dengan tautan ke alamat ini. Yang di atas didahulukan kalau lowongannya kembar. */
+export const BURSA = {
+  himalayas: { nama: "Himalayas", alamat: "https://himalayas.app/" },
+  jobicy: { nama: "Jobicy", alamat: "https://jobicy.com/" },
+  remoteok: { nama: "Remote OK", alamat: "https://remoteok.com/" },
+} as const;
+export type Bursa = keyof typeof BURSA;
+export const bursaDari = (sistem: string) => (Object.hasOwn(BURSA, sistem) ? BURSA[sistem as Bursa] : undefined);
+export const namaSistem = (sistem: string) => NAMA_SISTEM[sistem as Sistem] ?? bursaDari(sistem)?.nama ?? sistem;
 /** Mulai tanggal ini Recruitee mewajibkan token milik perusahaannya: https://docs.recruitee.com/reference/authentication-1 */
 export const BERAKHIR: Partial<Record<Sistem, string>> = { recruitee: "2027-02-10" };
 export type Papan = readonly [sistem: Sistem, nama: string];

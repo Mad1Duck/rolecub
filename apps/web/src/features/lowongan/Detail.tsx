@@ -1,4 +1,4 @@
-import { type DetailLowongan, type Lowongan, NAMA_TAHAP, namaSistem, type StatusAi, type StatusGmail, TAHAP, type Tahap } from "@rolecub/core";
+import { bursaDari, type DetailLowongan, type Lowongan, NAMA_TAHAP, namaSistem, type StatusAi, type StatusGmail, TAHAP, type Tahap } from "@rolecub/core";
 import { api, Button, cn, isian } from "@rolecub/ui";
 import { ExternalLink, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -95,6 +95,7 @@ export function Detail({ baris, simpan, ai, onAi, onCv, gmail, onGmail, onEmail,
     ["Tenggat", baris.tenggat && tanggal(baris.tenggat)],
     ["Sumber", namaSistem(baris.sistem)],
   ].filter(([, nilai]) => nilai);
+  const bursa = bursaDari(baris.sistem);
   const perluDicek = baris.hasil.length > 0 && !baris.hasil.some((h) => h.status === "cocok");
 
   const ubahTahap = (tahap: Tahap | "") => {
@@ -123,7 +124,7 @@ export function Detail({ baris, simpan, ai, onAi, onCv, gmail, onGmail, onEmail,
           </Button>
         )}
         <Button asChild variant={desktop ? "outline" : "default"}>
-          <a href={baris.link} target="_blank" rel="noreferrer">
+          <a href={baris.link} target="_blank" rel="noopener">
             Buka lowongan <ExternalLink />
           </a>
         </Button>
@@ -148,7 +149,9 @@ export function Detail({ baris, simpan, ai, onAi, onCv, gmail, onGmail, onEmail,
           {fakta.map(([nama, nilai]) => (
             <div key={nama} className="min-w-0">
               <dt className="text-[13px] text-muted">{nama}</dt>
-              <dd className="mt-0.5 text-[15px] font-semibold break-words">{nilai}</dd>
+              <dd className="mt-0.5 text-[15px] font-semibold break-words">
+                {nama === "Sumber" && bursa ? <a className="text-accent underline" href={bursa.alamat} target="_blank" rel="noopener">{nilai}</a> : nilai}
+              </dd>
             </div>
           ))}
         </dl>

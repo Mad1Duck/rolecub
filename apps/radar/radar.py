@@ -28,7 +28,9 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import bursa
 import papan
+from bursa import BURSA
 from papan import DATA, GALAT, UA
 
 ATUR = Path(__file__).parent / "rolecub.toml"
@@ -71,7 +73,7 @@ def baca_atur(path=ATUR):
             raise SystemExit(f"{p['nama']}: bentuk tidak dikenal: {', '.join(asing)}")
         if not p["judul"] or not p["menerima"]:
             raise SystemExit(f"{p['nama']}: judul dan menerima tidak boleh kosong")
-    if asing := set(a["umum"]["sumber"]) - set(API):
+    if asing := set(a["umum"]["sumber"]) - set(API) - set(BURSA):
         raise SystemExit(f"Sumber tidak dikenal: {', '.join(asing)}")
     return a
 
@@ -158,7 +160,27 @@ def daftar_mentah(sistem, d):
     return list(unik.values())
 
 
+def negara(n):
+    """Negara yang boleh melamar. Daftarnya bisa puluhan, dan yang diambil selalu terbuka untuk Indonesia."""
+    if not n:
+        return "Worldwide"
+    return f"Indonesia dan {len(n) - 1} negara lain" if len(n) > 6 and "Indonesia" in n else ", ".join(n)
+
+
+def baris(teks):
+    return " ".join(html.unescape(teks or "").split())
+
+
 def baca(sistem, x):
+    if sistem == "himalayas":
+        return dict(perusahaan=x["companyName"], judul=x["title"], lokasi=negara(x.get("locationRestrictions")), remote=True, bentuk=jenis(x.get("employmentType")),
+                    posting=dt.datetime.fromtimestamp(x["pubDate"], dt.timezone.utc).date().isoformat(), tenggat="", link=x["applicationLink"], isi=polos(x.get("description")))
+    if sistem == "jobicy":
+        return dict(perusahaan=baris(x["companyName"]), judul=baris(x["jobTitle"]), lokasi=baris(x.get("jobGeo")), remote=True, bentuk=jenis(" ".join(x.get("jobType") or [])),
+                    posting=(x.get("pubDate") or "")[:10], tenggat="", link=x["url"], isi=polos(x.get("jobDescription")))
+    if sistem == "remoteok":
+        return dict(perusahaan=baris(x["company"]), judul=baris(x["position"]), lokasi=baris(x.get("location")), remote=True, bentuk="",
+                    posting=(x.get("date") or "")[:10], tenggat="", link=x["url"], isi=polos(x.get("description")))
     if sistem == "greenhouse":
         lok = (x.get("location") or {}).get("name") or ""
         return dict(judul=x["title"], lokasi=lok, remote=ada(["remote", "home based", "anywhere", "worldwide"], lok), bentuk="",
@@ -236,7 +258,7 @@ def simpan(db, sistem, papan, status, lowongan, hari):
         b = b if b["remote"] else {**b, "isi": ""}   # isi hanya untuk calon yang akan dibaca AI, supaya berkasnya kecil
         db.execute("""INSERT INTO lowongan VALUES(:link,:s,:p,:judul,:lokasi,:remote,:bentuk,:posting,:tenggat,:isi,:h,:h)
             ON CONFLICT(link) DO UPDATE SET judul=:judul,lokasi=:lokasi,remote=:remote,bentuk=:bentuk,posting=:posting,tenggat=:tenggat,isi=:isi,terakhir=:h""",
-                   {**b, "s": sistem, "p": papan, "h": hari})
+                   {**b, "s": sistem, "p": b.get("perusahaan", papan), "h": hari})
 
 
 def prioritas(benih, papan):
@@ -303,6 +325,33 @@ class Pengambil:
         for i in range(0, len(tugas), 60):
             self.blok(tugas[i:i + 60])
 
+    def ambil_bursa(self):
+        """Situs lowongan, disimpan tiap halaman. Yang gagal tidak menghentikan pengambilan dari perusahaan."""
+        for s in BURSA:
+            if s not in self.u["sumber"] or (s, s) in self.sudah:
+                continue
+            self.lapor({"kemajuan": f"Mengambil lowongan dari {BURSA[s]}"})
+            jumlah, status = 0, "ok"
+            try:
+                for mentah in bursa.halaman(s):
+                    lowongan = [rapikan(s, s, x) for x in mentah]
+                    simpan(self.db, s, s, "sebagian", lowongan, self.hari)
+                    self.db.commit()
+                    jumlah += len(lowongan)
+                    link = list({b["link"] for b in lowongan})
+                    baru = [dict(r) for r in self.db.execute(f"SELECT * FROM lowongan WHERE link IN ({','.join('?' * len(link))})", link)]
+                    if hasil := self.pilih(self.atur, baru, self.hari):
+                        self.lapor({"hasil": hasil})
+                self.sudah[s, s] = jumlah
+            except urllib.error.HTTPError as e:
+                status = f"HTTP {e.code}"
+            except (*GALAT, TypeError, AttributeError) as e:
+                status = type(e).__name__
+            if status != "ok":
+                print(f"{s}: {status} sesudah {jumlah} lowongan", file=sys.stderr)
+            self.db.execute("INSERT OR REPLACE INTO papan VALUES(?,?,?,?,?)", (s, s, self.hari, status, jumlah))
+            self.db.commit()
+
     def cicil(self, selesai, total):
         """Selagi daftar belum lengkap: ambil bagian dari papan yang sudah dikenal yang nantinya juga masuk sampel."""
         semua = dikenal(self.u, self.hari)
@@ -333,6 +382,7 @@ class Pengambil:
 
         self.lapor({"kemajuan": "Menyiapkan daftar perusahaan"})
         self.ambil_tambahan()
+        self.ambil_bursa()
         threading.Thread(target=unduh_indeks, daemon=True).start()
         # server indeks lambat, jadi selagi menunggunya sebagian kuota diisi dari papan yang sudah dikenal.
         # Hanya sepertiga, supaya situs yang belum terdata tetap kebagian.
@@ -358,7 +408,9 @@ class Pengambil:
             isi += sum(self.sudah.get(t, 0) > 0 for t in blok)
             i += 60
             self.lapor({"kemajuan": f"Mengambil lowongan: {min(isi, target)} dari {target} perusahaan"})
-        self.ambil_tambahan()   # yang tadi gagal dicoba sekali lagi
+        # yang tadi gagal dicoba sekali lagi
+        self.ambil_tambahan()
+        self.ambil_bursa()
         n = Counter(r["status"] for r in self.db.execute("SELECT status FROM papan WHERE hari=?", (self.hari,)))
         rusak = sum(n.values()) - n["ok"] - n["404"]
         if n["ok"] <= rusak:

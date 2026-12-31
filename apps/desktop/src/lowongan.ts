@@ -1,4 +1,4 @@
-import { type DetailLowongan, hariIni, type Lamaran, type Lowongan, type Tahap, tanggalLamar } from "@rolecub/core";
+import { type DetailLowongan, hariIni, type Lamaran, type Lowongan, type Tahap, tanggalLamar, tanpaKembar } from "@rolecub/core";
 import { type Db, transaksi } from "./db";
 import { Galat } from "./galat";
 
@@ -19,7 +19,7 @@ const bentuk = (b: any): Lowongan => ({
 
 /** Hasil saringan terakhir ditambah yang sedang dilacak, terbaru dulu. */
 export const daftar = (db: Db): Lowongan[] =>
-  db.prepare(`${PILIH} WHERE l.id IN (SELECT id FROM hasil UNION SELECT id FROM lamaran) ORDER BY l.posting DESC, l.papan, l.id`).all().map(bentuk);
+  tanpaKembar(db.prepare(`${PILIH} WHERE l.id IN (SELECT id FROM hasil UNION SELECT id FROM lamaran) ORDER BY l.posting DESC, l.papan, l.id`).all().map(bentuk));
 
 export function detail(db: Db, id: string): DetailLowongan {
   const b = db.prepare(`${PILIH} WHERE l.id=?`).get(id) as any;
