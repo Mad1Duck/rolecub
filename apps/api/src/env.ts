@@ -15,6 +15,8 @@ export const env = z
     /** Kosong = tidak ada login Google; saat development diganti login uji. */
     GOOGLE_CLIENT_ID: z.string().trim().default(""),
     GOOGLE_CLIENT_SECRET: z.string().trim().default(""),
+    /** Email Google yang boleh mengatur sumber lowongan, dipisah koma. */
+    ADMIN_EMAIL: z.string().default("").transform((v) => v.toLowerCase().split(",").map((x) => x.trim()).filter(Boolean)),
     /** Folder program Python. */
     RADAR_DIR: z.string().default(path.join(import.meta.dir, "../../radar")),
     PYTHON: z.string().default(process.platform === "win32" ? "python" : "python3"),

@@ -8,4 +8,4 @@ Sesudah terpasang, versi berikutnya diunduh dan dipasang sendiri di latar.
 
 Fitur AI membutuhkan API key Claude milikmu sendiri. Sambungan Gmail masih terbatas untuk penguji yang terdaftar.
 
-Baru di versi ini: kriteria pencarian bisa diisi dengan AI, dari permintaanmu atau dari CV. Pengguna 0.1.0 perlu memasang versi ini sekali secara manual.
+Baru di versi ini: detail lowongan menampilkan sumbernya, dan pengelola bisa menambah perusahaan yang selalu diambil. Pengguna 0.1.0 perlu memasang versi ini sekali secara manual.

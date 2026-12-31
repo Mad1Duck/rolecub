@@ -270,10 +270,11 @@ def baris_remote(atur, lowongan, hari):
 
 
 class Pengambil:
-    def __init__(self, db, atur, hari, lapor, pilih=baris_hasil):
-        """`lapor` menerima satu dict: {"kemajuan": teks} atau {"hasil": [baris]}."""
+    def __init__(self, db, atur, hari, lapor, pilih=baris_hasil, tambahan=()):
+        """`lapor` menerima satu dict: {"kemajuan": teks} atau {"hasil": [baris]}. `tambahan` = papan yang selalu diambil, di luar sampel."""
         self.db, self.atur, self.u, self.hari, self.lapor = db, atur, atur["umum"], hari, lapor
         self.pilih = pilih
+        self.tambahan = [(s, p) for s, p in tambahan if s in API and hari < BERAKHIR.get(s, "9999")]
         db.row_factory = sqlite3.Row
         self.sudah = {(r["sistem"], r["papan"]): r["jumlah"] for r in db.execute("SELECT * FROM papan WHERE hari=? AND status IN ('ok','404')", (hari,))}
         self.beruntun_gagal = 0
@@ -296,6 +297,11 @@ class Pengambil:
         baru = [dict(r) for s, p, status, _ in jawaban if status == "ok" for r in self.db.execute("SELECT * FROM lowongan WHERE sistem=? AND papan=? AND terakhir=?", (s, p, self.hari))]
         if hasil := self.pilih(self.atur, baru, self.hari):
             self.lapor({"hasil": hasil})
+
+    def ambil_tambahan(self):
+        tugas = [t for t in self.tambahan if t not in self.sudah]
+        for i in range(0, len(tugas), 60):
+            self.blok(tugas[i:i + 60])
 
     def cicil(self, selesai, total):
         """Selagi daftar belum lengkap: ambil bagian dari papan yang sudah dikenal yang nantinya juga masuk sampel."""
@@ -326,6 +332,7 @@ class Pengambil:
                 halaman.put(None)
 
         self.lapor({"kemajuan": "Menyiapkan daftar perusahaan"})
+        self.ambil_tambahan()
         threading.Thread(target=unduh_indeks, daemon=True).start()
         # server indeks lambat, jadi selagi menunggunya sebagian kuota diisi dari papan yang sudah dikenal.
         # Hanya sepertiga, supaya situs yang belum terdata tetap kebagian.
@@ -351,6 +358,7 @@ class Pengambil:
             isi += sum(self.sudah.get(t, 0) > 0 for t in blok)
             i += 60
             self.lapor({"kemajuan": f"Mengambil lowongan: {min(isi, target)} dari {target} perusahaan"})
+        self.ambil_tambahan()   # yang tadi gagal dicoba sekali lagi
         n = Counter(r["status"] for r in self.db.execute("SELECT status FROM papan WHERE hari=?", (self.hari,)))
         rusak = sum(n.values()) - n["ok"] - n["404"]
         if n["ok"] <= rusak:
@@ -363,6 +371,7 @@ def main():
     ap.add_argument("--lokal", action="store_true")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--hari", type=dt.date.fromisoformat, default=dt.date.today())
+    ap.add_argument("--tambahan", type=json.loads, default=[], help='papan yang selalu diambil: [["lever","acme"]]')
     ap.add_argument("--atur", type=Path, default=ATUR)
     a = ap.parse_args()
     atur, hari = baca_atur(a.atur), a.hari.isoformat()
@@ -377,7 +386,7 @@ def main():
 
     db.row_factory = sqlite3.Row
     if not a.lokal:
-        for g in Pengambil(db, atur, hari, lapor, baris_remote if a.json else baris_hasil).jalan():
+        for g in Pengambil(db, atur, hari, lapor, baris_remote if a.json else baris_hasil, a.tambahan).jalan():
             print("Halaman indeks belum lengkap:", g, file=sys.stderr)
     else:
         hari = db.execute("SELECT max(hari) FROM papan").fetchone()[0]

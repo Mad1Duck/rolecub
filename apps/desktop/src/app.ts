@@ -42,7 +42,7 @@ async function badan<S extends z.ZodType>(c: Context, skema: S): Promise<z.infer
   return hasil.data;
 }
 
-export function buatApp({ db, sumber, ai, lamar, gmail, akun, pembaruan }: { db: Db; sumber: Sumber; ai: Ai; lamar: Lamar; gmail: Gmail; akun: Pick<Akun, "status" | "masuk" | "berhenti" | "keluar" | "hapus">; pembaruan: Pick<Pembaruan, "status" | "pasang"> }) {
+export function buatApp({ db, sumber, ai, lamar, gmail, akun, pembaruan }: { db: Db; sumber: Sumber; ai: Ai; lamar: Lamar; gmail: Gmail; akun: Pick<Akun, "status" | "masuk" | "berhenti" | "keluar" | "hapus" | "minta">; pembaruan: Pick<Pembaruan, "status" | "pasang"> }) {
   const app = new Hono().basePath("/api/v1");
   const id = (c: Context) => c.req.param("id")!;
 
@@ -70,6 +70,11 @@ export function buatApp({ db, sumber, ai, lamar, gmail, akun, pembaruan }: { db:
   app.delete("/akun/masuk", (c) => c.json(akun.berhenti()));
   app.delete("/akun/sesi", async (c) => c.json(await akun.keluar()));
   app.delete("/akun/saya", async (c) => c.json(await akun.hapus()));
+
+  // disimpan dan diperiksa di server; di sini hanya diteruskan atas nama akunnya
+  app.get("/sumber", async (c) => c.json(await akun.minta("GET", "/sumber")));
+  app.post("/sumber", async (c) => c.json(await akun.minta("POST", "/sumber", await badan(c, z.object({ link: z.string().max(500) })))));
+  app.post("/sumber/hapus", async (c) => c.json(await akun.minta("POST", "/sumber/hapus", await badan(c, z.object({ sistem: z.string(), papan: z.string() })))));
 
   app.get("/pembaruan", (c) => c.json(pembaruan.status()));
   app.post("/pembaruan", (c) => {

@@ -24,7 +24,7 @@ const FITUR = [
 ];
 
 const LANGKAH = [
-  ["Masuk dengan Google", "Yang diminta hanya namamu, bukan isi akunmu."],
+  ["Masuk dengan Google", "Yang diminta hanya nama dan emailmu, bukan isi akunmu."],
   ["Isi kriteria", "Judul pekerjaan, wilayah, dan bentuk kerja yang kamu cari."],
   ["Pilih dan lamar", "Lowongan baru diambil setiap pagi. Simpan yang menarik, lalu lamar."],
 ];

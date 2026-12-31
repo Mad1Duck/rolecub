@@ -10,7 +10,7 @@ const PILIH = `SELECT l.*, m.tahap, m.catatan, m.dilamar_pada, k.skor, k.ringkas
   FROM lowongan l LEFT JOIN lamaran m ON m.id=l.id LEFT JOIN kecocokan k ON k.id=l.id`;
 
 const bentuk = (b: any): Lowongan => ({
-  id: b.id, perusahaan: b.papan, judul: b.judul, lokasi: b.lokasi, bentuk: b.bentuk || null, posting: b.posting, tenggat: b.tenggat || null, link: b.link,
+  id: b.id, sistem: b.sistem, perusahaan: b.papan, judul: b.judul, lokasi: b.lokasi, bentuk: b.bentuk || null, posting: b.posting, tenggat: b.tenggat || null, link: b.link,
   hasil: JSON.parse(b.hasil),
   lamaran: b.tahap ? { tahap: b.tahap, catatan: b.catatan, dilamarPada: b.dilamar_pada } : null,
   kecocokan: b.ringkas === null ? null : { skor: b.skor, ringkas: b.ringkas, kuat: JSON.parse(b.kuat), kurang: JSON.parse(b.kurang), usang: !!b.usang },

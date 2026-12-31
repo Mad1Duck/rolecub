@@ -8,7 +8,7 @@ Login memakai OAuth client berjenis **Web**. Client **Desktop** dari [panduan Gm
 
 Pakai project `Rolecub` yang sudah dibuat untuk Gmail. Kalau belum ada, [buat project](https://console.cloud.google.com/projectcreate), lalu isi nama aplikasi dan email di [Branding](https://console.cloud.google.com/auth/branding).
 
-Tidak ada API yang perlu diaktifkan dan tidak ada scope yang perlu ditambahkan. Rolecub hanya meminta nama (`openid profile`).
+Tidak ada API yang perlu diaktifkan dan tidak ada scope yang perlu ditambahkan. Rolecub hanya meminta nama dan email (`openid profile email`). Email hanya disimpan untuk pengelola.
 
 ## 2. Buat client Web
 
@@ -53,7 +53,11 @@ Akun dari login uji tidak tersambung ke akun Google. Kriteria dan catatan di aku
 
 ## Siapa yang bisa masuk
 
-Semua pemilik akun Google, walaupun project-nya masih berstatus **Testing**. Batas Test users dan masa berlaku 7 hari [tidak berlaku](https://support.google.com/cloud/answer/15549945) untuk aplikasi yang hanya meminta nama. Keduanya tetap berlaku untuk sambungan Gmail, jadi jangan menghapus daftar Test users.
+Semua pemilik akun Google, walaupun project-nya masih berstatus **Testing**. Batas Test users dan masa berlaku 7 hari [tidak berlaku](https://support.google.com/cloud/answer/15549945) untuk aplikasi yang hanya meminta nama dan email. Keduanya tetap berlaku untuk sambungan Gmail, jadi jangan menghapus daftar Test users.
+
+## Pengelola sumber lowongan
+
+Isi `ADMIN_EMAIL` di `.env` dengan email Google yang boleh menambah perusahaan, dipisah koma, lalu terapkan seperti langkah 3. Pemiliknya perlu keluar lalu masuk lagi, dan menu **Akun** akan memuat **Sumber lowongan**. Email yang dihapus dari daftar langsung kehilangan izinnya.
 
 ## Kalau ada masalah
 

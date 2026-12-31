@@ -4,7 +4,7 @@ import { desc } from "drizzle-orm";
 import { Injectable, type OnDestroy, type OnInit, Singleton } from "hono-forge";
 import { DB, type Db } from "@app/config/tokens";
 import { env } from "@app/env";
-import { impor } from "@app/infra/database/schema";
+import { impor, sumber } from "@app/infra/database/schema";
 import { Logger } from "@app/infra/logger";
 import { keluaranSchema, selesaikan, simpanLowongan } from "@app/infra/radar";
 import { JAM, type Kemajuan, OPSI_JOB, RadarService } from "./radar.service";
@@ -73,7 +73,8 @@ export class RadarPekerja implements OnInit, OnDestroy {
 
   private async jalankan(job: Job, hari: string): Promise<string> {
     const kemajuan: Kemajuan = { teks: "Menyiapkan", tersimpan: (job.progress as Partial<Kemajuan>)?.tersimpan ?? 0 };
-    const proses = Bun.spawn([env.PYTHON, "-X", "utf8", "radar.py", "--json", "--hari", hari], { cwd: env.RADAR_DIR, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: BATAS, windowsHide: true });
+    const tambahan = await this.db.select({ sistem: sumber.sistem, papan: sumber.papan }).from(sumber);
+    const proses = Bun.spawn([env.PYTHON, "-X", "utf8", "radar.py", "--json", "--tambahan", JSON.stringify(tambahan.map((t) => [t.sistem, t.papan])), "--hari", hari], { cwd: env.RADAR_DIR, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: BATAS, windowsHide: true });
     this.proses = proses;
     const salah = new Response(proses.stderr).text();
     let selesai: string | undefined;

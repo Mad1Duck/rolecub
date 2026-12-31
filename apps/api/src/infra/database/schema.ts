@@ -1,4 +1,4 @@
-import { TAHAP } from "@rolecub/core";
+import { type Sistem, TAHAP } from "@rolecub/core";
 import type { Kriteria } from "@rolecub/core/kriteria";
 import { date, index, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
@@ -10,6 +10,8 @@ export const pengguna = pgTable("pengguna", {
   nama: text("nama").notNull(),
   /** Id tetap akun Google ("sub"). */
   googleSub: text("google_sub").notNull().unique(),
+  /** Hanya disimpan kalau ada di ADMIN_EMAIL saat masuk; email pengguna lain tidak disimpan. */
+  email: text("email"),
   /** Kosong = belum diisi. */
   kriteria: jsonb("kriteria").$type<Kriteria>(),
   dibuat,
@@ -73,6 +75,9 @@ export const lamaran = pgTable(
   },
   (table) => [primaryKey({ columns: [table.penggunaId, table.lowonganId] }), index("lamaran_lowongan_index").on(table.lowonganId)],
 );
+
+/** Perusahaan yang ditambahkan pengelola; selalu diambil, di luar sampel acak. */
+export const sumber = pgTable("sumber", { sistem: text("sistem").$type<Sistem>().notNull(), papan: text("papan").notNull(), dibuat }, (table) => [primaryKey({ columns: [table.sistem, table.papan] })]);
 
 /** Satu baris per pengambilan yang selesai. */
 export const impor = pgTable("impor", { id: uuid("id").primaryKey().defaultRandom(), hari: date("hari").notNull(), dibuat });

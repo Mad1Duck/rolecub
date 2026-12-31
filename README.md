@@ -104,6 +104,7 @@ Dikerjakan proses terpisah, **pekerja** (`apps/api/src/pekerja.ts`), lewat antre
 - Yang disimpan semua lowongan remote berumur paling lama 60 hari. Yang cocok untuk tiap orang dihitung saat diminta, jadi mengubah kriteria langsung terlihat.
 - Masuk ke database tiap 60 perusahaan. Yang tidak terlihat 30 hari dihapus, kecuali ada yang melacaknya.
 - Sampelnya `jumlah_papan` perusahaan, dipilih acak tetapi tetap menurut `benih` di `apps/radar/rolecub.toml`. Kriteria di berkas itu hanya untuk menjalankan `radar.py` sendiri.
+- Pengelola (`ADMIN_EMAIL`) bisa menambah perusahaan lewat menu **Akun**, dengan menempel link halaman kariernya. Perusahaan itu selalu ikut diambil, di luar sampel, mulai jadwal berikutnya. [Cara mengaturnya](apps/api/README.md#pengelola-sumber-lowongan).
 - API Recruitee mewajibkan token milik perusahaan mulai 10 Februari 2027, jadi sumber itu berhenti sendiri (`BERAKHIR`). SmartRecruiters tidak dipakai karena `robots.txt` API-nya melarang bot.
 - Pengambilan yang terputus dilanjutkan. Yang terulang paling banyak satu halaman indeks atau 60 perusahaan.
 

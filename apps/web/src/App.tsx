@@ -1,4 +1,4 @@
-import { type Kriteria, type Lowongan, type StatusAi, type StatusGmail, type StatusLamar, type StatusPembaruan, TARGET_LAMARAN } from "@rolecub/core";
+import { type Kriteria, type Lowongan, type Pengguna, type StatusAi, type StatusGmail, type StatusLamar, type StatusPembaruan, TARGET_LAMARAN } from "@rolecub/core";
 import { api, Button, cn, Input } from "@rolecub/ui";
 import { Mail, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -68,7 +68,7 @@ function Formulir({ baris, simpan }: { baris?: Lowongan[]; simpan: Simpan }) {
   return lamar && <BilahFormulir lamar={lamar} onTerkirim={catat} />;
 }
 
-export default function App({ nama }: { nama?: string }) {
+export default function App({ akun }: { akun?: Pengguna }) {
   const [versi, setVersi] = useState(0);
   const { baris, error, reload, simpan } = useLowongan(versi);
   const { data: atur } = useLoad<{ kriteria: Kriteria | null }>("/kriteria", versi);
@@ -142,7 +142,7 @@ export default function App({ nama }: { nama?: string }) {
             <Mail className={gmail?.pesan ? "text-danger" : ""} /> <span className="max-sm:sr-only">Email</span>
           </Button>
         )}
-        <TombolAkun nama={nama} />
+        <TombolAkun akun={akun} />
       </header>
 
       {pembaruan?.siap && (

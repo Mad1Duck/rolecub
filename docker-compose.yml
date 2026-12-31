@@ -54,6 +54,7 @@ services:
       <<: *app-env
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
     depends_on:
       migrate:
         condition: service_completed_successfully

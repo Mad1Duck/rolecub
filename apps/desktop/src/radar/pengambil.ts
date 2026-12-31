@@ -1,7 +1,7 @@
 /** Mengambil lowongan dari sampel perusahaan dan menyimpan yang lolos saringan sedikit demi sedikit. Yang terputus dilanjutkan pada hari yang sama. */
 import { createHash } from "node:crypto";
 import { type Db, kode, transaksi } from "../db";
-import type { Kriteria } from "@rolecub/core";
+import { alamatApi, type Kriteria } from "@rolecub/core";
 import { gantiHasil, saringKe } from "./kriteria";
 import { API, BERAKHIR, daftar, folderIndeks, type Kemajuan, lengkapi, type Papan, UA } from "./papan";
 import { daftarMentah, type Mentah, rapikan } from "./seragam";
@@ -16,7 +16,7 @@ const beres = (status: string) => status === "ok" || status === "404";
 
 export async function ambilPapan(papan: Papan): Promise<Jawaban> {
   try {
-    const res = await fetch(API[papan[0]].replace("{}", encodeURIComponent(papan[1])), { headers: UA, signal: AbortSignal.timeout(45_000) });
+    const res = await fetch(alamatApi(papan), { headers: UA, signal: AbortSignal.timeout(45_000) });
     if (!res.ok) return { papan, status: String(res.status), lowongan: [] };
     const d = await res.json();
     return { papan, status: "ok", lowongan: daftarMentah(papan[0], d).map((x) => rapikan(papan[0], x)).filter((x) => x !== null) };

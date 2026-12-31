@@ -26,6 +26,7 @@ services:
       <<: *app-env
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?isi GOOGLE_CLIENT_ID di .env}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?isi GOOGLE_CLIENT_SECRET di .env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
     ports:
       - "127.0.0.1:${API_PORT:-3131}:3000"
     networks: [default, infra]

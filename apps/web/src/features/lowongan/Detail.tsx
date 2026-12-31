@@ -1,4 +1,4 @@
-import { type DetailLowongan, type Lowongan, NAMA_TAHAP, type StatusAi, type StatusGmail, TAHAP, type Tahap } from "@rolecub/core";
+import { type DetailLowongan, type Lowongan, NAMA_TAHAP, namaSistem, type StatusAi, type StatusGmail, TAHAP, type Tahap } from "@rolecub/core";
 import { api, Button, cn, isian } from "@rolecub/ui";
 import { ExternalLink, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -93,6 +93,7 @@ export function Detail({ baris, simpan, ai, onAi, onCv, gmail, onGmail, onEmail,
     ["Bentuk kerja", baris.bentuk],
     ["Diposting", `${tanggal(baris.posting)}, ${umur(baris.posting)}`],
     ["Tenggat", baris.tenggat && tanggal(baris.tenggat)],
+    ["Sumber", namaSistem(baris.sistem)],
   ].filter(([, nilai]) => nilai);
   const perluDicek = baris.hasil.length > 0 && !baris.hasil.some((h) => h.status === "cocok");
 

@@ -58,7 +58,8 @@ function siapkan() {
   const ai = new Ai(db, brankas, (s) => siaran.push(s));
   const gmail = new Gmail({ klien: null, db, brankas, bukaBrowser: async () => {}, siarkan: () => {} });
   const radar = new Radar(db, () => () => {}, () => {});
-  const app = buatApp({ db, sumber: radar, ai, lamar: { status: () => null, buka: async () => {}, isiUlang: async () => {}, tutup: () => {} }, gmail, akun: {} as never, pembaruan: { status: () => ({ siap: null }), pasang: () => assert.fail() } });
+  const kiriman: unknown[] = [];
+  const app = buatApp({ db, sumber: radar, ai, lamar: { status: () => null, buka: async () => {}, isiUlang: async () => {}, tutup: () => {} }, gmail, akun: { minta: async (...isi: unknown[]) => (kiriman.push(isi), { daftar: [] }) } as never, pembaruan: { status: () => ({ siap: null }), pasang: () => assert.fail() } });
   const minta = async (method: string, alamat: string, isi?: unknown) => {
     const res = await app.request(`/api/v1${alamat}`, { method, body: isi === undefined ? undefined : JSON.stringify(isi), headers: { "content-type": "application/json" } });
     const teks = await res.text();
@@ -69,7 +70,7 @@ function siapkan() {
     assert.ok(syarat(), "terlalu lama");
   };
   const tenang = () => tunggu(() => { const s = ai.status(); return !s.membaca && !s.menilai.length && !s.menyusun.length && !s.menyusul.length; });
-  return { db, ai, minta, siaran, tenang };
+  return { db, ai, minta, siaran, tenang, kiriman };
 }
 const baca = () => tiruan.badan.filter((b) => b.messages[0].content[0].type === "document").length;
 
@@ -154,6 +155,15 @@ test("kriteria diusulkan dari permintaan dan CV, dirapikan, dan tidak tersimpan 
   assert.match(tiruan.badan.at(-1).messages[0].content[0].text, /ISI CV DIBACA/);
   tiruan.kriteria = { ...tiruan.kriteria, judul: [] };
   assert.equal((await minta("x")).status, 503);
+});
+
+test("sumber lowongan diteruskan ke server atas nama akunnya", async () => {
+  const s = siapkan();
+  assert.deepEqual((await s.minta("GET", "/sumber")).data, { daftar: [] });
+  await s.minta("POST", "/sumber", { link: "https://jobs.lever.co/a" });
+  await s.minta("POST", "/sumber/hapus", { sistem: "lever", papan: "a" });
+  assert.equal((await s.minta("POST", "/sumber", {})).status, 400);
+  assert.deepEqual(s.kiriman, [["GET", "/sumber"], ["POST", "/sumber", { link: "https://jobs.lever.co/a" }], ["POST", "/sumber/hapus", { sistem: "lever", papan: "a" }]]);
 });
 
 test("gagal membaca CV terlihat, dan tidak diulang sendiri", async () => {

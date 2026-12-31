@@ -45,9 +45,9 @@ class Cicil(unittest.TestCase):
         self.diambil.append(tugas)
         return *tugas, "ok", [lowongan(*tugas)]
 
-    def jalan(self):
+    def jalan(self, tambahan=(), hari=HARI):
         laporan = []
-        gagal = radar.Pengambil(self.db, ATUR, HARI, laporan.append).jalan()
+        gagal = radar.Pengambil(self.db, ATUR, hari, laporan.append, tambahan=tambahan).jalan()
         return laporan, gagal
 
     def test_hasil_datang_sebelum_daftar_lengkap_dan_sampelnya_tetap(self):
@@ -59,6 +59,14 @@ class Cicil(unittest.TestCase):
         # sampel akhir = papan dengan prioritas terkecil dari semua situs, semuanya terambil dan tidak ada yang dua kali
         self.assertLessEqual({t for t in radar.dikenal(ATUR["umum"])[:40]}, set(self.diambil))
         self.assertEqual({s for s, _ in self.diambil}, {"greenhouse", "ashby"})
+        self.assertEqual(len(self.diambil), len(set(self.diambil)))
+
+    def test_tambahan_selalu_diambil_lebih_dulu(self):
+        # sistem di luar `sumber` dan perusahaan yang diabaikan juga boleh; yang tidak dikenal dilewati
+        tambahan = [["lever", "Acme"], ["ashby", "Buang"], ["linkedin", "x"], ["recruitee", "a"]]
+        self.jalan(tambahan, "2027-02-10")
+        self.assertEqual(self.diambil[:2], [("lever", "Acme"), ("ashby", "Buang")])
+        self.assertLessEqual({s for s, _ in self.diambil}, {"lever", "ashby", "greenhouse"})
         self.assertEqual(len(self.diambil), len(set(self.diambil)))
 
     def test_dilanjutkan_tanpa_mengulang(self):

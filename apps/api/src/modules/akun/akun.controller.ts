@@ -93,7 +93,7 @@ export class AkunController {
   async masukUji(c: Context) {
     if (!ujiAktif()) throw HttpException.notFound("Alamat tidak ditemukan");
     const nama = String((await c.req.parseBody()).nama ?? "").trim().slice(0, 60);
-    return this.selesai(c, this.alur(c), nama ? { sub: `uji:${nama.toLowerCase()}`, nama } : null);
+    return this.selesai(c, this.alur(c), nama ? { sub: `uji:${nama.toLowerCase()}`, nama, email: nama.toLowerCase() } : null);
   }
 
   @Post("/tukar")

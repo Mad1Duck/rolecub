@@ -3,6 +3,7 @@ import type { Pengguna } from "@rolecub/core";
 import { and, eq, gt, lt } from "drizzle-orm";
 import { HttpException, Injectable, Singleton } from "hono-forge";
 import { DB, type Db } from "@app/config/tokens";
+import { env } from "@app/env";
 import { kodeMasuk, pengguna, sesi } from "@app/infra/database/schema";
 import type { Profil } from "./google";
 
@@ -14,6 +15,8 @@ const UMUR_KODE = 2 * 60_000;
 
 const lalu = (ms: number) => new Date(Date.now() - ms);
 const hash = (teks: string) => createHash("sha256").update(teks).digest("hex");
+/** Dihitung tiap permintaan, supaya email yang dihapus dari ADMIN_EMAIL langsung kehilangan izinnya. */
+const tampil = ({ id, nama, email }: { id: string; nama: string; email: string | null }): Pengguna => ({ id, nama, pengelola: !!email && env.ADMIN_EMAIL.includes(email) });
 const acak = () => randomBytes(32).toString("base64url");
 
 @Injectable([DB])
@@ -22,8 +25,9 @@ export class AkunService {
   constructor(private db: Db) {}
 
   /** Akun untuk profil Google ini; dibuat kalau belum ada. */
-  async masuk({ sub, nama }: Profil) {
-    const [baris] = await this.db.insert(pengguna).values({ googleSub: sub, nama }).onConflictDoUpdate({ target: pengguna.googleSub, set: { nama } }).returning({ id: pengguna.id });
+  async masuk({ sub, nama, email: alamat }: Profil) {
+    const email = alamat && env.ADMIN_EMAIL.includes(alamat) ? alamat : null;
+    const [baris] = await this.db.insert(pengguna).values({ googleSub: sub, nama, email }).onConflictDoUpdate({ target: pengguna.googleSub, set: { nama, email } }).returning({ id: pengguna.id });
     return baris!.id;
   }
 
@@ -37,13 +41,13 @@ export class AkunService {
   async dariToken(token: string): Promise<Pengguna | null> {
     const milik = eq(sesi.tokenHash, hash(token));
     const [baris] = await this.db
-      .select({ id: pengguna.id, nama: pengguna.nama, dipakai: sesi.dipakai })
+      .select({ id: pengguna.id, nama: pengguna.nama, email: pengguna.email, dipakai: sesi.dipakai })
       .from(sesi)
       .innerJoin(pengguna, eq(pengguna.id, sesi.penggunaId))
       .where(and(milik, gt(sesi.dipakai, lalu(HARI_SESI * HARI))));
     if (!baris) return null;
     if (baris.dipakai < lalu(HARI)) await this.db.update(sesi).set({ dipakai: new Date() }).where(milik);
-    return { id: baris.id, nama: baris.nama };
+    return tampil(baris);
   }
 
   async buatKode(penggunaId: string, tantangan: string) {
@@ -57,8 +61,8 @@ export class AkunService {
   async tukar(kode: string, rahasia: string) {
     const [baris] = await this.db.delete(kodeMasuk).where(eq(kodeMasuk.kodeHash, hash(kode))).returning();
     if (!baris || baris.dibuat < lalu(UMUR_KODE) || baris.tantangan !== hash(rahasia)) throw HttpException.badRequest("Kode masuk tidak berlaku. Coba masuk lagi.");
-    const [akun] = await this.db.select({ id: pengguna.id, nama: pengguna.nama }).from(pengguna).where(eq(pengguna.id, baris.penggunaId));
-    return { token: await this.bukaSesi(akun!.id), akun: akun! };
+    const [akun] = await this.db.select({ id: pengguna.id, nama: pengguna.nama, email: pengguna.email }).from(pengguna).where(eq(pengguna.id, baris.penggunaId));
+    return { token: await this.bukaSesi(akun!.id), akun: tampil(akun!) };
   }
 
   keluar = (token: string) => this.db.delete(sesi).where(eq(sesi.tokenHash, hash(token)));

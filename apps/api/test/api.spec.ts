@@ -13,26 +13,26 @@ import { container } from "hono-forge";
 import { createApp } from "../src/app";
 import { env } from "../src/env";
 import { db } from "../src/infra/database/client";
-import { kodeMasuk, lamaran, lowongan, pengguna, sesi } from "../src/infra/database/schema";
+import { kodeMasuk, lamaran, lowongan, pengguna, sesi, sumber } from "../src/infra/database/schema";
 import { type Baris, keluaranSchema, selesaikan, simpanLowongan } from "../src/infra/radar";
 import { RadarPekerja } from "../src/modules/radar/radar.pekerja";
 import { RadarService } from "../src/modules/radar/radar.service";
 import { kode, sidik } from "../src/shared/kode";
 
+const tanda = `uji-${crypto.randomUUID()}`;
 // antrean sendiri dan program tiruan yang selalu gagal, jadi lowongan asli di database tidak tersentuh
-Object.assign(env, { NODE_ENV: "test", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", RADAR_OTOMATIS: false, RADAR_ANTREAN: `uji-${crypto.randomUUID()}` });
+Object.assign(env, { NODE_ENV: "test", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", ADMIN_EMAIL: [], RADAR_OTOMATIS: false, RADAR_ANTREAN: `uji-${crypto.randomUUID()}` });
 env.RADAR_DIR = mkdtempSync(path.join(tmpdir(), "radar-"));
 writeFileSync(
   path.join(env.RADAR_DIR, "radar.py"),
   `import json, sys, time
-print(json.dumps({"kemajuan": "hari " + sys.argv[-1]}), flush=True)
+print(json.dumps({"kemajuan": "hari " + sys.argv[-1] + " " + str(len([t for t in json.loads(sys.argv[sys.argv.index("--tambahan") + 1]) if "${tanda}" in t[1]]))}), flush=True)
 time.sleep(1.5)
 raise SystemExit("internet mati")`,
 );
 container.resolve(RadarPekerja);
 const app = await createApp();
 const server = Bun.serve({ port: 0, fetch: app.fetch, websocket });
-const tanda = `uji-${crypto.randomUUID()}`;
 const hari = hariIni();
 const sha = (teks: string) => createHash("sha256").update(teks).digest("hex");
 const link = (nomor: number) => `https://a.test/${tanda}/${nomor}`;
@@ -76,12 +76,13 @@ beforeAll(async () => {
 const fetchAsli = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = fetchAsli;
-  Object.assign(env, { NODE_ENV: "test", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "" });
+  Object.assign(env, { NODE_ENV: "test", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", ADMIN_EMAIL: [] });
 });
 
 afterAll(async () => {
   await db.delete(pengguna).where(like(pengguna.googleSub, `%${tanda}%`));
   await db.delete(lowongan).where(eq(lowongan.perusahaan, tanda));
+  await db.delete(sumber).where(like(sumber.papan, `${tanda}%`));
   server.stop(true);
   await container.shutdown();
   const antrean = new Queue(env.RADAR_ANTREAN, { connection: { url: env.REDIS_URL } });
@@ -91,7 +92,7 @@ afterAll(async () => {
 });
 
 test("tanpa login semua data ditolak", async () => {
-  for (const [method, alamat] of [["GET", "/akun/saya"], ["DELETE", "/akun/saya"], ["DELETE", "/akun/sesi"], ["GET", "/kriteria"], ["PUT", "/kriteria"], ["GET", "/lowongan"], ["POST", "/lowongan/isi"], ["GET", `/lowongan/${id[0]}`], ["PUT", `/lamaran/${id[0]}`], ["DELETE", `/lamaran/${id[0]}`]])
+  for (const [method, alamat] of [["GET", "/akun/saya"], ["DELETE", "/akun/saya"], ["DELETE", "/akun/sesi"], ["GET", "/kriteria"], ["PUT", "/kriteria"], ["GET", "/lowongan"], ["POST", "/lowongan/isi"], ["GET", `/lowongan/${id[0]}`], ["PUT", `/lamaran/${id[0]}`], ["DELETE", `/lamaran/${id[0]}`], ["GET", "/sumber"], ["POST", "/sumber"], ["POST", "/sumber/hapus"]])
     expect([alamat, (await panggil(`/v1${alamat}`, method, { token: "ngawur" })).status]).toEqual([alamat, 401]);
 });
 
@@ -162,6 +163,15 @@ test("masuk dengan Google: state dan penerima tokennya diperiksa", async () => {
   expect(kiriman[0]!.get("redirect_uri")).toBe("https://rolecub.test/api/v1/akun/google/callback");
   expect((await panggil("/v1/akun/saya", "GET", { headers: { cookie: kuki(berhasil, "rolecub_sesi")! } })).data.nama).toBe("Citra");
 
+  // email hanya disimpan untuk pengelola, dan hanya kalau sudah dipastikan Google
+  const milik = async () => (await db.select().from(pengguna).where(eq(pengguna.googleSub, `google-${tanda}`)))[0]!.email;
+  const izin = async (klaim: object) => (await panggil("/v1/akun/saya", "GET", { headers: { cookie: kuki(await coba(klaim), "rolecub_sesi")! } })).data.pengelola;
+  env.ADMIN_EMAIL = ["bos@x.test"];
+  expect([await izin({ email: "lain@x.test", email_verified: true }), await milik()]).toEqual([false, null]);
+  expect([await izin({ email: "bos@x.test", email_verified: false }), await milik()]).toEqual([false, null]);
+  expect([await izin({ email: "Bos@x.test", email_verified: true }), await milik()]).toEqual([true, "bos@x.test"]);
+  kiriman.length = 1;
+
   expect((await coba({}, "state-orang-lain")).headers.get("location")).toBe("/?masuk=gagal");
   expect(kiriman).toHaveLength(1);
   for (const salah of [{ aud: "aplikasi-lain" }, { iss: "https://jahat.test" }, { exp: 1 }]) {
@@ -229,6 +239,38 @@ test("permintaan yang salah ditolak", async () => {
   for (const origin of ["https://jahat.test", "null"]) expect((await panggil(`/v1/lamaran/${id[0]}`, "PUT", { headers: { cookie: `rolecub_sesi=${ana}`, origin }, body: { tahap: "dilamar" } })).status).toBe(403);
 });
 
+test("sumber lowongan hanya diatur pengelola, dan diperiksa ke API resminya", async () => {
+  env.ADMIN_EMAIL = [`${tanda} bos`];
+  const [bos, biasa] = [await masuk("Bos"), await masuk("Biasa")];
+  const diminta: string[] = [];
+  globalThis.fetch = (async (alamat: string) => {
+    diminta.push(alamat);
+    if (alamat.includes("tidak-ada")) return new Response("", { status: 404 });
+    if (alamat.includes("rusak")) return new Response("", { status: 302, headers: { location: "http://127.0.0.1/" } });
+    return Response.json(alamat.includes("workable") ? { jobs: [{ url: "a" }, { url: "a" }, { url: "b" }] } : [{}, {}]);
+  }) as unknown as typeof fetch;
+  const tambah = (link: string, token = bos) => panggil("/v1/sumber", "POST", { token, body: { link } });
+  const punya = (data: any) => data.daftar.filter((s: any) => s.papan.startsWith(tanda)).map((s: any) => `${s.sistem}/${s.papan}`).sort();
+
+  for (const [method, alamat, body] of [["GET", ""], ["POST", "", { link: `https://jobs.lever.co/${tanda}` }], ["POST", "/hapus", { sistem: "lever", papan: tanda }]] as const) expect((await panggil(`/v1/sumber${alamat}`, method, { token: biasa, body })).status).toBe(403);
+  expect(diminta).toEqual([]);
+
+  const satu = await tambah(`https://jobs.lever.co/${tanda}/123?x=1`);
+  expect([satu.data.jumlah, punya(satu.data)]).toEqual([2, [`lever/${tanda}`]]);
+  expect(diminta).toEqual([`https://api.lever.co/v0/postings/${tanda}?mode=json`]);
+  expect((await tambah(`jobs.lever.co/${tanda.toUpperCase()}`)).status).toBe(409);
+  const dua = await tambah(`apply.workable.com/${tanda}/`);
+  expect([dua.data.jumlah, punya(dua.data)]).toEqual([2, [`lever/${tanda}`, `workable/${tanda}`]]);
+  for (const [link, status] of [["http://127.0.0.1/x", 400], ["https://jobs.smartrecruiters.com/x", 400], ["javascript:alert(1)", 400], ["", 400], [`jobs.lever.co/${tanda}-tidak-ada`, 400], [`jobs.lever.co/${tanda}-rusak`, 503]] as const) expect([link, (await tambah(link)).status]).toEqual([link, status]);
+  expect(diminta.every((a) => a.startsWith("https://api.lever.co/") || a.startsWith("https://apply.workable.com/api/"))).toBe(true);
+
+  const { data } = await panggil("/v1/sumber/hapus", "POST", { token: bos, body: { sistem: "workable", papan: tanda } });
+  expect(punya(data)).toEqual([`lever/${tanda}`]);
+  // dihapus dari ADMIN_EMAIL: langsung kehilangan izin tanpa keluar dulu
+  env.ADMIN_EMAIL = [];
+  expect((await panggil("/v1/sumber", "GET", { token: bos })).status).toBe(403);
+});
+
 test("percobaan masuk dibatasi per alamat", async () => {
   const status: number[] = [];
   for (let i = 0; i < 31; i++) status.push((await app.request("/v1/akun/masuk", { headers: { "x-forwarded-for": "10.9.9.9" } })).status);
@@ -290,7 +332,7 @@ test("antrean: kemajuan disiarkan, mulai ganda ditolak, yang gagal dijadwalkan u
   };
 
   await radar.mulai();
-  await tunggu((s) => s.kemajuan === `hari ${hari}`);
+  await tunggu((s) => s.kemajuan === `hari ${hari} 1`);
   await expect(radar.mulai()).rejects.toThrow("sedang berjalan");
   const gagal = await tunggu((s) => !s.berjalan && s.gagal);
   expect(gagal.gagal).toBe("internet mati");
@@ -300,7 +342,7 @@ test("antrean: kemajuan disiarkan, mulai ganda ditolak, yang gagal dijadwalkan u
 
   siaran.length = 0;
   await radar.mulai();
-  await tunggu((s) => s.kemajuan === `hari ${hari}`);
+  await tunggu((s) => s.kemajuan === `hari ${hari} 1`);
   ws.close();
   // dari luar tidak bisa dimulai
   expect((await panggil("/v1/radar", "POST")).status).toBe(404);

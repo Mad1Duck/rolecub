@@ -8,7 +8,7 @@ import "@rolecub/ui/theme.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    {desktop ? <App /> : <Gerbang>{(akun) => <App nama={akun.nama} />}</Gerbang>}
+    {desktop ? <App /> : <Gerbang>{(akun) => <App akun={akun} />}</Gerbang>}
     <Toaster position="top-center" />
   </StrictMode>,
 );

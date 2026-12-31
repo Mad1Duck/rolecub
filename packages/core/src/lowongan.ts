@@ -14,6 +14,8 @@ export const UMUR_MAKS = 60;
 
 export type Lowongan = {
   id: string;
+  /** Sistem rekrutmen asalnya, lihat papan.ts. */
+  sistem: string;
   perusahaan: string;
   judul: string;
   lokasi: string;

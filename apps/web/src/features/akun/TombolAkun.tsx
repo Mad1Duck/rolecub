@@ -1,4 +1,4 @@
-import type { StatusAkun } from "@rolecub/core";
+import type { Pengguna, StatusAkun } from "@rolecub/core";
 import { api, Button } from "@rolecub/ui";
 import { CircleUser } from "lucide-react";
 import { useState } from "react";
@@ -7,13 +7,15 @@ import { Panel } from "@/components/Panel";
 import { desktop } from "@/desktop";
 import { useLive } from "@/useLive";
 import { useKerja } from "@/useLoad";
+import { SumberLowongan } from "./SumberLowongan";
 
-/** `nama` = pengguna di browser. Di aplikasi desktop akunnya boleh kosong. */
-export function TombolAkun({ nama }: { nama?: string }) {
+/** `akun` = pengguna di browser. Di aplikasi desktop akunnya boleh kosong. */
+export function TombolAkun({ akun }: { akun?: Pengguna }) {
   const { data: status, setData } = useLive<StatusAkun>(desktop ? "/akun" : null);
   const [buka, setBuka] = useState(false);
   const { sibuk, galat, jalankan } = useKerja();
-  const siapa = nama ?? status?.akun?.nama;
+  const pengguna = akun ?? status?.akun;
+  const siapa = pengguna?.nama;
   if (!siapa && !status?.tersedia) return null;
 
   const minta = (alamat: string, method: "POST" | "DELETE", pindah = false) =>
@@ -37,6 +39,7 @@ export function TombolAkun({ nama }: { nama?: string }) {
           {siapa ? <p className="text-[15px]">Masuk sebagai <b>{siapa}</b>.</p> : <p className="text-[15px] leading-normal">Masuk supaya kriteria dan catatan lamaranmu sama di laptop lain dan di web. CV dan API key tetap di laptop ini.</p>}
           <Galat pesan={galat || status?.pesan || ""} />
           {status?.menunggu && <p role="status" className="text-muted">Lanjutkan di browser yang baru terbuka.</p>}
+          {pengguna?.pengelola && !perluMasuk && <SumberLowongan />}
           {perluMasuk && (
             <div className="flex gap-2">
               <Button variant="outline" disabled={sibuk} onClick={() => minta("/akun/masuk", "POST")}><img src="/google.svg" alt="" className="size-5" /> {status?.menunggu ? "Buka browser lagi" : "Masuk dengan Google"}</Button>
