@@ -66,7 +66,7 @@ export const MINTA_MAKS = 20;
 export const GAYA_SURAT = { singkat: "Lebih singkat", formal: "Lebih formal", terjemah: "Terjemahkan" } as const;
 export type GayaSurat = keyof typeof GAYA_SURAT;
 /** Tombol yang membuka aplikasi Claude dengan perintah siap kirim. */
-export type MintaClaude = { jenis: "nilai"; lowongan: string[] } | { jenis: "pilih" } | { jenis: "lamar"; id: string } | { jenis: "surat"; id: string; gaya: GayaSurat };
+export type MintaClaude = { jenis: "nilai"; lowongan: string[] } | { jenis: "pilih" } | { jenis: "rutin" } | { jenis: "lamar"; id: string } | { jenis: "surat"; id: string; gaya: GayaSurat };
 
 /** Hanya di aplikasi desktop: CV dan API key tidak pernah sampai ke server. */
 export type StatusAi = {
@@ -96,6 +96,8 @@ export type StatusAi = {
     draf: Record<string, number>;
     /** Penilaian yang sedang diminta lewat tombol. */
     diminta: { jumlah: number; sisa: number } | null;
+    /** Yang sudah dikerjakan Claude sejak rutinitas harian dimulai. */
+    rutin: { dinilai: number; dibintangi: number; draf: number } | null;
   };
   gagal: { jenis: "nilai" | "draf" | "susulan" | "cv"; id: string; pesan: string }[];
 };

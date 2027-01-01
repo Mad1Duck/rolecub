@@ -31,6 +31,7 @@ const modelSchema = z.object({ nilai: z.enum(DAFTAR_MODEL), tulis: z.enum(DAFTAR
 const mintaSchema = z.discriminatedUnion("jenis", [
   z.object({ jenis: z.literal("nilai"), lowongan: z.array(z.string()).min(1).max(MINTA_MAKS) }),
   z.object({ jenis: z.literal("pilih") }),
+  z.object({ jenis: z.literal("rutin") }),
   z.object({ jenis: z.literal("lamar"), id: z.string() }),
   z.object({ jenis: z.literal("surat"), id: z.string(), gaya: z.enum(["singkat", "formal", "terjemah"]) }),
 ]);

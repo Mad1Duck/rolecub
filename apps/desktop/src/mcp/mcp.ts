@@ -3,13 +3,15 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
+import { MINTA_MAKS } from "@rolecub/core";
 import type { GayaSurat, Lowongan, MintaClaude, Pertanyaan, StatusLamar } from "@rolecub/core";
 import type { z } from "zod";
 import type { Ai } from "../ai/ai";
 import { bacaFormulir } from "../ai/formulir";
 import { type Db, setelan } from "../db";
 import { Galat } from "../galat";
-import { daftar, detail } from "../lowongan";
+import { daftar, detail, simpanLamaran } from "../lowongan";
+import type { Sumber } from "../radar/radar";
 import type { ClaudeDesktop } from "./claude-desktop";
 import { daftarAlat, type NamaAlat, SKEMA } from "./alat";
 import { BERKAS_JALUR, type Jalur, type Jawaban, type Permintaan } from "./jalur";
@@ -17,7 +19,9 @@ import { teksPdf } from "./pdf";
 
 const MAKS = 1024 * 1024;
 /** Lebih pendek dari batas di jembatan.ts. */
-const TUNGGU_FORMULIR = 45_000;
+const TUNGGU = 45_000;
+/** Rutinitas harian: yang dinilai, lalu yang dibintangi dan dibuatkan draf. */
+const RUTIN = { nilai: MINTA_MAKS, bintang: 3, skor: 60 };
 const GAYA: Record<GayaSurat, string> = {
   singkat: "jadi lebih singkat, sekitar 100 kata",
   formal: "jadi lebih formal",
@@ -27,6 +31,7 @@ type Isi<N extends NamaAlat> = z.infer<(typeof SKEMA)[N]>;
 type Pilihan = {
   db: Db;
   ai: Ai;
+  sumber: Pick<Sumber, "status" | "mulai" | "lamaranBerubah">;
   data: string;
   /** Menyalin ekstensi dan jembatannya keluar dari aplikasi. */
   pasangan: () => string;
@@ -42,6 +47,7 @@ export class Mcp {
   private soket = new Set<net.Socket>();
   /** Formulir yang sudah dibaca Claude, supaya nomor jawabannya cocok dengan yang disimpan. */
   private formulir = new Map<string, Pertanyaan[] | null>();
+  private rutin = { dinilai: new Set<string>(), dibintangi: new Set<string>(), draf: new Set<string>() };
 
   constructor(private p: Pilihan) {
     if (!setelan.baca(p.db, "mcp")) return;
@@ -57,7 +63,7 @@ export class Mcp {
     else {
       this.tutup();
       if (setelan.baca(this.p.db, "mcp_otomatis")) this.p.claude.hapus();
-      Object.assign(this.p.ai.sambungan, { terdaftar: false, diminta: [] });
+      Object.assign(this.p.ai.sambungan, { terdaftar: false, diminta: [], rutin: null });
     }
     setelan.tulis(this.p.db, "mcp_otomatis", this.p.ai.sambungan.terdaftar ? "ya" : null);
     return this.p.ai.kabari();
@@ -75,19 +81,31 @@ export class Mcp {
     const lowongan = isi.jenis === "nilai" ? [...new Set(isi.lowongan)] : [];
     for (const id of "id" in isi ? [isi.id] : lowongan) detail(this.p.db, id);
     await this.p.bukaTautan(`claude://claude.ai/new?q=${encodeURIComponent(this.perintah(isi))}`);
-    if (lowongan.length) this.p.ai.sambungan.diminta = lowongan;
+    if (isi.jenis === "nilai" || isi.jenis === "rutin") {
+      this.rutin = { dinilai: new Set(), dibintangi: new Set(), draf: new Set() };
+      Object.assign(this.p.ai.sambungan, { diminta: lowongan, rutin: isi.jenis === "rutin" ? { dinilai: 0, dibintangi: 0, draf: 0 } : null });
+    }
     return this.p.ai.kabari();
   }
 
   batal() {
-    this.p.ai.sambungan.diminta = [];
+    Object.assign(this.p.ai.sambungan, { diminta: [], rutin: null });
     return this.p.ai.kabari();
+  }
+
+  private catat(bagian: keyof Mcp["rutin"], id: string[]) {
+    const { sambungan } = this.p.ai;
+    if (!sambungan.rutin) return;
+    for (const x of id) this.rutin[bagian].add(x);
+    sambungan.rutin = { ...sambungan.rutin, [bagian]: this.rutin[bagian].size };
   }
 
   /** Judul dan nama perusahaan berasal dari luar, jadi tidak ikut ditulis sebagai perintah pengguna. */
   private perintah(isi: MintaClaude): string {
     if (isi.jenis === "nilai") return `Nilai ${isi.lowongan.length} lowongan yang kuminta di Rolecub dengan CV-ku, sampai habis. Simpan nilainya, lalu cukup ringkas hasilnya.`;
     if (isi.jenis === "pilih") return "Dari lowongan yang sudah dinilai di Rolecub, mana 3 yang paling layak kulamar, dan kenapa?";
+    if (isi.jenis === "rutin")
+      return `Jalankan rutinitas harianku di Rolecub: (1) Ambil lowongan terbaru. (2) Nilai paling banyak ${RUTIN.nilai} lowongan yang belum dinilai, terbaru dulu. (3) Beri bintang paling banyak ${RUTIN.bintang} lowongan dengan skor tertinggi yang belum dibintangi, asal skornya minimal ${RUTIN.skor}. (4) Siapkan draf untuk yang baru dibintangi. Jangan buka formulirnya. Terakhir, ringkas hasilnya dan sebutkan apa yang perlu kujawab sendiri.`;
     const ada = !!this.p.ai.draf(isi.id);
     if (isi.jenis === "lamar") return `Siapkan draf lamaran untuk lowongan yang kupilih di Rolecub (id ${isi.id}), simpan, lalu buka formulirnya.${ada ? " Draf yang lama boleh diganti." : ""}`;
     if (!ada) throw new Galat(409, "Belum ada surat lamarannya");
@@ -220,6 +238,7 @@ export class Mcp {
 
     simpan_nilai: ({ versi_cv, nilai }) => {
       this.p.ai.simpanNilai(versi_cv, nilai);
+      this.catat("dinilai", nilai.map((n) => n.id));
       return `${nilai.length} nilai tersimpan.`;
     },
 
@@ -227,6 +246,7 @@ export class Mcp {
       const l = detail(this.p.db, id);
       if (!this.formulir.has(id)) throw new Galat(409, "Baca dulu lowongannya dengan baca_lowongan, supaya nomor pertanyaannya cocok");
       const isi = this.p.ai.simpanDraf(versi_cv, id, { surat, jawaban }, this.formulir.get(id)!, ganti);
+      this.catat("draf", [id]);
       const sisa = isi.filter((j) => !j.isi && (j.wajib || j.tanya)).map((j) => `- ${j.label}: ${j.tanya}`);
       return `Draf untuk ${l.judul} tersimpan, belum dikirim.${sisa.length ? `\n\nPerlu dijawab pengguna sendiri:\n${sisa.join("\n")}` : ""}`;
     },
@@ -236,6 +256,33 @@ export class Mcp {
       return "Surat lamaran tersimpan.";
     },
 
+    atur_tahap: ({ perubahan }) => {
+      const { db, ai, sumber } = this.p;
+      // diperiksa semua dulu, jadi tidak ada yang berubah separuh
+      const lama = perubahan.map(({ id, tahap }) => {
+        const l = detail(db, id);
+        if (tahap === "disimpan" && l.lamaran && l.lamaran.tahap !== "disimpan") throw new Galat(409, `Tidak ada yang diubah. Lowongan ${id} sudah di tahap ${l.lamaran.tahap}; pengguna bisa mengembalikannya sendiri di Rolecub.`);
+        return l.lamaran;
+      });
+      perubahan.forEach(({ id, tahap }, i) => {
+        simpanLamaran(db, id, { tahap, catatan: lama[i]?.catatan ?? "" });
+        sumber.lamaranBerubah(id);
+      });
+      this.catat("dibintangi", perubahan.filter((x, i) => x.tahap === "disimpan" && !lama[i]).map((x) => x.id));
+      ai.sambungan.berubah++;
+      return `${perubahan.length} lowongan diubah.`;
+    },
+
+    ambil_lowongan: async () => {
+      const { db, sumber } = this.p;
+      if (!sumber.status().berjalan) sumber.mulai();
+      const batas = Date.now() + TUNGGU;
+      while (this.server && sumber.status().berjalan && Date.now() < batas) await new Promise((r) => setTimeout(r, 200));
+      const { berjalan, gagal } = sumber.status();
+      const belum = this.server ? daftar(db).filter((l) => !l.kecocokan || l.kecocokan.usang).length : 0;
+      return `${berjalan ? "Pengambilan masih berjalan di Rolecub; lanjutkan dengan yang sudah ada." : gagal ? `Belum bisa diperbarui: ${gagal} Lanjutkan dengan yang sudah ada.` : "Daftar lowongan sudah diperbarui."} ${belum} belum dinilai.`;
+    },
+
     buka_formulir: async ({ id }) => {
       const l = detail(this.p.db, id);
       const { formulir } = this.p;
@@ -243,7 +290,7 @@ export class Mcp {
       const lain = formulir.status();
       if (lain && lain.keadaan !== "terkirim" && lain.keadaan !== "gagal") throw new Galat(409, `Formulir ${lain.judul} di ${lain.perusahaan} masih terbuka di Rolecub. Minta pengguna menyelesaikan atau menutupnya dulu.`);
       let jeda: NodeJS.Timeout | undefined;
-      await Promise.race([formulir.buka(id), new Promise((r) => (jeda = setTimeout(r, TUNGGU_FORMULIR)))]).finally(() => clearTimeout(jeda));
+      await Promise.race([formulir.buka(id), new Promise((r) => (jeda = setTimeout(r, TUNGGU)))]).finally(() => clearTimeout(jeda));
       const s = formulir.status();
       if (s?.id !== id) throw new Galat(409, "Formulirnya ditutup sebelum selesai dibuka");
       if (s.keadaan === "gagal") throw new Galat(503, `${s.pesan} Alamat lowongannya: ${l.link}`);

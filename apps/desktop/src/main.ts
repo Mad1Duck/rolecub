@@ -101,6 +101,7 @@ function bukaProfil(akun: Akun, pembaruan: Pembaruan, siapa: Pengguna | null, si
   const mcp = new Mcp({
     db,
     ai,
+    sumber,
     data: pusat,
     // isi asar tidak bisa dibuka program lain, jadi ekstensinya disalin keluar
     pasangan() {

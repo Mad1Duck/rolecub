@@ -12,7 +12,7 @@ export const mintaClaude = (isi: MintaClaude, onUbah?: (ai: StatusAi) => void) =
   }, "Tekan Enter di Claude untuk mulai");
 
 const JALUR = [
-  { utama: true, nama: "Langganan Claude", biaya: "Tanpa biaya tambahan, ikut batas langgananmu. Tekan Enter di Claude untuk mulai." },
+  { utama: true, nama: "Langganan Claude", biaya: "Tanpa biaya tambahan. Tekan Enter di Claude untuk mulai." },
   { utama: false, nama: "Saldo API", biaya: "Dibayar per pemakaian dari saldo API. Berjalan langsung di sini." },
 ];
 
@@ -73,7 +73,7 @@ export function Sambungan({ ai, sibuk, jalankan }: { ai: StatusAi; sibuk: boolea
           <div className="mt-2 text-[15px] leading-normal"><PasangManual /></div>
         </details>
       )}
-      {aktif && <p className="text-[13px] text-muted">Rolecub harus tetap terbuka. Claude bisa membaca CV dan lowonganmu, menyimpan nilai dan draf, dan membuka formulirnya di sini. Ia tidak bisa membaca emailmu atau mengirim lamaran.</p>}
+      {aktif && <p className="text-[13px] text-muted">Rolecub harus tetap terbuka. Claude bisa membaca CV dan lowonganmu, menyimpan nilai dan draf, memberi bintang, mengubah tahap, dan membuka formulirnya di sini. Ia tidak bisa membaca emailmu, menghapus data, atau mengirim lamaran.</p>}
     </section>
   );
 }

@@ -51,8 +51,11 @@ test("aplikasi Claude: membaca CV dan lowongan, lalu menyimpan nilai dan draf", 
   let lamar: any = null;
   const formulir = { status: () => lamar, buka: async (id: string) => void (lamar = { id, judul: "Kerja 0", perusahaan: "a", keadaan: "siap", terisi: 3, kosong: ["Gaji"], pesan: "" }) };
   const claude: string[] = [];
+  let berjalan = false;
+  const berubah: string[] = [];
+  const sumber = { status: () => ({ berjalan, gagal: null }) as never, mulai: () => ((berjalan = true), setTimeout(() => (berjalan = false), 50), null as never), lamaranBerubah: (id: string) => void berubah.push(id) };
   const tautan: string[] = [];
-  const buat = () => new Mcp({ db, ai, data, pasangan: () => "x", tampilkan: () => {}, bukaTautan: async (a) => void tautan.push(new URL(a).searchParams.get("q")!), claude: { daftarkan: () => (claude.push("daftar"), true), hapus: () => void claude.push("hapus") }, formulir });
+  const buat = () => new Mcp({ db, ai, sumber, data, pasangan: () => "x", tampilkan: () => {}, bukaTautan: async (a) => void tautan.push(new URL(a).searchParams.get("q")!), claude: { daftarkan: () => (claude.push("daftar"), true), hapus: () => void claude.push("hapus") }, formulir });
   let mcp = buat();
   beres.push(() => mcp.tutup());
 
@@ -67,7 +70,7 @@ test("aplikasi Claude: membaca CV dan lowongan, lalu menyimpan nilai dan draf", 
   // mati sampai dinyalakan, tetapi alatnya tetap dikenali
   assert.equal(fs.existsSync(path.join(data, BERKAS_JALUR)), false);
   const alat = (await klien.listTools()).tools;
-  assert.deepEqual(alat.map((a) => a.name), ["baca_cv", "simpan_isi_cv", "daftar_lowongan", "baca_lowongan", "simpan_nilai", "simpan_draf", "simpan_surat", "buka_formulir"]);
+  assert.deepEqual(alat.map((a) => a.name), ["baca_cv", "simpan_isi_cv", "daftar_lowongan", "baca_lowongan", "simpan_nilai", "simpan_draf", "simpan_surat", "atur_tahap", "ambil_lowongan", "buka_formulir"]);
   assert.match(klien.getInstructions()!, /dikirim sendiri oleh pengguna/);
   assert.match((await panggil("baca_cv")).teks, /belum terbuka/);
 
@@ -141,6 +144,20 @@ test("aplikasi Claude: membaca CV dan lowongan, lalu menyimpan nilai dan draf", 
   assert.equal((await panggil("simpan_surat", { id: ID[0]!, surat: "Pendek" })).galat, false);
   assert.deepEqual([ai.draf(ID[0]!)!.surat, ai.draf(ID[0]!)!.jawaban[0]!.isi], ["Pendek", "Ya"]);
   assert.equal((await panggil("simpan_surat", { id: ID[1]!, surat: "x" })).galat, true);
+  // rutinitas harian: ambil, nilai, beri bintang, dan draf, dengan hitungan yang tidak berganda
+  assert.deepEqual((await mcp.minta({ jenis: "rutin" })).sambungan.rutin, { dinilai: 0, dibintangi: 0, draf: 0 });
+  assert.match(tautan.at(-1)!, /paling banyak 20[\s\S]*paling banyak 3[\s\S]*Jangan buka formulirnya/);
+  assert.match((await panggil("ambil_lowongan")).teks, /sudah diperbarui\. 0 belum dinilai/);
+  for (let i = 0; i < 2; i++) await panggil("simpan_nilai", { versi_cv, nilai: [nilai(ID[1]!, 95)] });
+  db.prepare("INSERT INTO lamaran VALUES(?,'dilamar','catatanku','2026-12-31')").run(ID[0]!);
+  assert.match((await panggil("atur_tahap", { perubahan: [{ id: ID[1], tahap: "disimpan" }, { id: ID[0], tahap: "disimpan" }] })).teks, /Tidak ada yang diubah/);
+  assert.deepEqual(berubah, []);
+  assert.equal((await panggil("atur_tahap", { perubahan: [{ id: ID[1], tahap: "disimpan" }, { id: ID[0], tahap: "interview" }] })).galat, false);
+  assert.deepEqual(berubah, [ID[1], ID[0]]);
+  assert.deepEqual({ ...(db.prepare("SELECT tahap, catatan, dilamar_pada FROM lamaran WHERE id=?").get(ID[0]!) as object) }, { tahap: "interview", catatan: "catatanku", dilamar_pada: "2026-12-31" });
+  assert.deepEqual(ai.status().sambungan.rutin, { dinilai: 1, dibintangi: 1, draf: 0 });
+  assert.equal(mcp.batal().sambungan.rutin, null);
+
   // jalurnya: tanpa API key selalu lewat Claude; dengan API key menurut pilihan pengguna
   assert.equal(ai.status().sambungan.utama, true);
   db.prepare("INSERT INTO setelan VALUES('kunci_claude_samaran','x')").run();

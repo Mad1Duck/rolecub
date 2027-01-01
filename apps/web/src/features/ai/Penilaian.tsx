@@ -118,28 +118,35 @@ export function BarisNilai({ ai, data, onUbah, onCv }: { ai: StatusAi; data: Low
 
 /** Tombol menilai lewat aplikasi Claude, atau kemajuannya selagi Claude bekerja. */
 function NilaiLewatClaude({ ai, data, belum, jalur, onUbah }: { ai: StatusAi; data: Lowongan[]; belum: Lowongan[]; jalur: React.ReactNode; onUbah: (ai: StatusAi) => void }) {
-  const { diminta } = ai.sambungan;
+  const { diminta, rutin } = ai.sambungan;
   const minta = (isi: Lowongan[]) => () => void mintaClaude({ jenis: "nilai", lowongan: isi.slice(0, MINTA_MAKS).map((b) => b.id) }, onUbah);
   const bintang = belum.filter((b) => b.lamaran?.tahap === "disimpan");
   const bisaDipilih = data.filter((b) => b.kecocokan && !b.kecocokan.usang && (!b.lamaran || b.lamaran.tahap === "disimpan")).length >= 3;
-  if (!diminta && !belum.length && !bisaDipilih) return null;
   const selesai = diminta && diminta.jumlah - diminta.sisa;
+  const sembunyikan = <Button variant="outline" className="self-start" onClick={() => void attempt(async () => onUbah(await api<StatusAi>("/ai/sambungan/minta", undefined, "DELETE")))}>Sembunyikan</Button>;
   return (
     <div className="mx-2 mt-3 flex flex-col gap-2.5 rounded-xl bg-surface p-4 lg:mt-4 lg:mr-3 lg:ml-0">
-      {diminta ? (
+      {rutin ? (
+        <>
+          <p className="font-semibold">Rutinitas harian</p>
+          <p role="status" className="text-muted">{rutin.dinilai || rutin.dibintangi || rutin.draf ? `${rutin.dinilai} dinilai, ${rutin.dibintangi} dibintangi, ${rutin.draf} draf siap` : "Tekan Enter di Claude untuk mulai"}</p>
+          {sembunyikan}
+        </>
+      ) : diminta ? (
         <>
           <p role="status" className="text-muted">{selesai ? `Claude menilai, ${selesai} dari ${diminta.jumlah} selesai` : `Tekan Enter di Claude untuk menilai ${diminta.jumlah} lowongan`}</p>
           <div role="progressbar" aria-label="Kemajuan penilaian" aria-valuemax={diminta.jumlah} aria-valuenow={selesai ?? 0} className="h-1.5 overflow-hidden rounded-full bg-accent-soft">
             <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${((selesai ?? 0) / diminta.jumlah) * 100}%` }} />
           </div>
-          <Button variant="outline" className="self-start" onClick={() => void attempt(async () => onUbah(await api<StatusAi>("/ai/sambungan/minta", undefined, "DELETE")))}>Sembunyikan</Button>
+          {sembunyikan}
         </>
       ) : (
         <>
           {jalur}
+          <Button className="self-start" title={`Ambil lowongan, nilai ${MINTA_MAKS} terbaru, beri bintang 3 terbaik, dan siapkan drafnya`} onClick={() => void mintaClaude({ jenis: "rutin" }, onUbah)}>Jalankan rutinitas harian</Button>
           <p role="status" className="text-muted">{belum.length ? `${ribuan(belum.length)} belum dinilai` : "Semua sudah dinilai"}</p>
           <div className="flex flex-wrap gap-2">
-            {belum.length > 0 && <Button onClick={minta(belum)}>Nilai {belum.length > MINTA_MAKS ? `${MINTA_MAKS} terbaru` : belum.length}</Button>}
+            {belum.length > 0 && <Button variant="outline" onClick={minta(belum)}>Nilai {belum.length > MINTA_MAKS ? `${MINTA_MAKS} terbaru` : belum.length}</Button>}
             {bintang.length > 0 && <Button variant="outline" onClick={minta(bintang)}>Nilai {Math.min(bintang.length, MINTA_MAKS)} berbintang</Button>}
             {bisaDipilih && <Button variant="outline" onClick={() => void mintaClaude({ jenis: "pilih" })}>Pilihkan 3 terbaik</Button>}
           </div>
