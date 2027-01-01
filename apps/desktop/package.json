@@ -1,7 +1,7 @@
 {
   "name": "rolecub-desktop",
   "productName": "Rolecub",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "Mencari lowongan remote, menilai kecocokannya dengan CV, dan menyiapkan lamaran.",
   "author": "Rolecub",
   "private": true,
@@ -17,6 +17,7 @@
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@rolecub/core": "workspace:*",
     "@types/node": "^24.0.0",
     "electron": "^45.8.2",
@@ -24,10 +25,12 @@
     "electron-updater": "6.8.11",
     "entities": "^6.0.1",
     "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
     "hono": "^4.6.14",
     "smol-toml": "^1.4.2",
     "tsx": "^4.23.18",
     "typescript": "^5.7.2",
+    "unpdf": "^3.1.1",
     "zod": "^4.5.4"
   },
   "build": {

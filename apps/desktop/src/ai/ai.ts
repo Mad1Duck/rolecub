@@ -1,10 +1,12 @@
 /** CV, penilaian, dan bahan lamaran. Paling banyak dua panggilan Claude bersamaan; tidak ada yang diulang sendiri karena berbayar. */
 import type Anthropic from "@anthropic-ai/sdk";
 import { createHash, randomUUID } from "node:crypto";
-import { biaya, DAFTAR_MODEL, type Draf, hariIni, type Jawaban, MODEL, type Model, type PilihanModel, type StatusAi, type Susulan, type Taksiran } from "@rolecub/core";
-import { type Db, setelan } from "../db";
+import { biaya, DAFTAR_MODEL, type Draf, hariIni, type Jawaban, MODEL, type Model, type Pertanyaan, type PilihanModel, type StatusAi, type Susulan, type Taksiran } from "@rolecub/core";
+import type { z } from "zod";
+import { type Db, setelan, transaksi } from "../db";
 import { Galat } from "../galat";
-import { bacaCv, buatKlien, cobaKunci, type Kontak, nilai, type Percakapan, type Pemakai, pesanGalat, susul, susun, taksirMasuk, usulkanKriteria } from "./claude";
+import type { drafSchema, nilaiSchema } from "./aturan";
+import { bacaCv, buatKlien, cobaKunci, type Kontak, nilai, type Percakapan, type Pemakai, pesanGalat, rapikanDraf, rapikanNilai, susul, susun, taksirMasuk, usulkanKriteria } from "./claude";
 import { bacaFormulir } from "./formulir";
 
 /** Mengunci key dengan akun Windows (safeStorage). Yang tersimpan di database hanya bentuk terkuncinya. */
@@ -31,6 +33,7 @@ export class Ai {
   private membaca?: Promise<{ teks: string }>;
   private klien?: Anthropic;
   private ditutup = false;
+  private sambungan = { berubah: 0, draf: {} as Record<string, number> };
   private bekerja = new Set<Promise<void>>();
 
   constructor(private db: Db, private brankas: Brankas, private siarkan: (status: StatusAi) => void) {}
@@ -52,6 +55,7 @@ export class Ai {
       menilai: id("nilai"),
       menyusun: id("draf"),
       menyusul: id("susulan"),
+      sambungan: { aktif: !!setelan.baca(this.db, "mcp"), terakhir: setelan.baca(this.db, "mcp_terakhir"), ...this.sambungan },
       gagal: this.gagal,
     };
   }
@@ -82,7 +86,7 @@ export class Ai {
     };
   }
 
-  private kabari() {
+  kabari() {
     const status = this.status();
     this.siarkan(status);
     return status;
@@ -302,11 +306,57 @@ export class Ai {
     const [pakai, formulir] = await Promise.all([this.pakai(jenis, model), bacaFormulir(l)]);
     if (jenis === "nilai") {
       const h = await nilai(pakai, milik, isi, formulir);
-      this.db.prepare("INSERT OR REPLACE INTO kecocokan VALUES(?,?,?,?,?,?)").run(id, cv.versi, h.skor, h.ringkas, JSON.stringify(h.kuat), JSON.stringify(h.kurang));
+      this.tulisNilai(id, cv.versi, h);
     } else {
       const h = await susun(pakai, milik, isi, formulir);
-      this.db.prepare("INSERT OR REPLACE INTO draf VALUES(?,?,?,?,?)").run(id, cv.versi, h.surat, JSON.stringify(h.jawaban), formulir ? 1 : 0);
+      this.tulisDraf(id, cv.versi, h, formulir);
     }
+  }
+
+  private tulisNilai(id: string, versi: string, h: ReturnType<typeof rapikanNilai>) {
+    this.db.prepare("INSERT OR REPLACE INTO kecocokan VALUES(?,?,?,?,?,?)").run(id, versi, h.skor, h.ringkas, JSON.stringify(h.kuat), JSON.stringify(h.kurang));
+  }
+
+  private tulisDraf(id: string, versi: string, h: ReturnType<typeof rapikanDraf>, formulir: Pertanyaan[] | null) {
+    this.db.prepare("INSERT OR REPLACE INTO draf VALUES(?,?,?,?,?)").run(id, versi, h.surat, JSON.stringify(h.jawaban), formulir ? 1 : 0);
+  }
+
+  // ---- dari aplikasi Claude (mcp/mcp.ts) ----
+
+  private cocokkan(versi: string) {
+    const cv = this.cv();
+    if (!cv || cv.versi !== versi) throw new Galat(409, "CV-nya sudah berganti. Panggil baca_cv lagi.");
+    return cv;
+  }
+
+  simpanBacaan(versi: string, teks: string, kontak: Kontak) {
+    // yang sudah ada mungkin sudah dibetulkan pengguna
+    if (this.cocokkan(versi).teks) throw new Galat(409, "Isi CV sudah tersimpan. Pengguna bisa mengubahnya di panel CV.");
+    this.db.prepare("UPDATE cv SET teks=?, kontak=?").run(teks, JSON.stringify(kontak));
+    this.gagal = this.gagal.filter((g) => g.jenis !== "cv");
+    this.sambungan.berubah++;
+  }
+
+  /** Semua tersimpan, atau tidak sama sekali. */
+  simpanNilai(versi: string, daftar: (z.infer<typeof nilaiSchema> & { id: string })[]) {
+    this.cocokkan(versi);
+    const ada = this.db.prepare("SELECT 1 FROM lowongan WHERE id=?");
+    const asing = daftar.filter((n) => !ada.get(n.id)).map((n) => n.id);
+    if (asing.length) throw new Galat(404, `Tidak ada yang disimpan. Lowongan tidak ditemukan: ${asing.join(", ")}`);
+    transaksi(this.db, () => daftar.forEach((n) => this.tulisNilai(n.id, versi, rapikanNilai(n))));
+    this.gagal = this.gagal.filter((g) => g.jenis !== "nilai" || !daftar.some((n) => n.id === g.id));
+    this.sambungan.berubah++;
+  }
+
+  simpanDraf(versi: string, id: string, isi: z.infer<typeof drafSchema>, formulir: Pertanyaan[] | null, ganti: boolean) {
+    this.cocokkan(versi);
+    if (this.draf(id) && !ganti) throw new Galat(409, "Sudah ada draf, mungkin sudah disunting pengguna. Tanyakan dulu, lalu simpan lagi dengan ganti: true.");
+    const h = rapikanDraf(isi, formulir);
+    this.tulisDraf(id, versi, h, formulir);
+    this.gagal = this.gagal.filter((g) => g.jenis !== "draf" || g.id !== id);
+    this.sambungan.berubah++;
+    this.sambungan.draf = { ...this.sambungan.draf, [id]: this.sambungan.berubah };
+    return h.jawaban;
   }
 
   private percakapan(id: string): Percakapan {

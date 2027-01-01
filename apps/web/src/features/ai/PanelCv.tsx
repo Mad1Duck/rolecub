@@ -6,6 +6,7 @@ import { Galat } from "@/components";
 import { Panel } from "@/components/Panel";
 import { useKerja } from "@/useLoad";
 import { PilihModel, Terpakai } from "./Penilaian";
+import { Sambungan } from "./Sambungan";
 
 const base64 = (berkas: File) =>
   new Promise<string>((selesai, gagal) => {
@@ -30,7 +31,7 @@ function Kunci({ ai, sibuk, jalankan }: { ai: StatusAi; sibuk: boolean; jalankan
     );
   return (
     <form className="flex flex-col gap-2 rounded-xl bg-surface p-4" onSubmit={(e) => (e.preventDefault(), void jalankan(() => api<StatusAi>("/ai/kunci", { kunci: kunci.trim() }, "PUT"), "API key terpasang").then((ok) => ok && setKunci("")))}>
-      <label htmlFor="kunci" className="font-semibold">API key Claude</label>
+      <label htmlFor="kunci" className="font-semibold">Atau pakai API key Claude</label>
       <div className="flex gap-2">
         <Input id="kunci" type="password" autoComplete="off" spellCheck={false} placeholder="sk-ant-…" value={kunci} onChange={(e) => setKunci(e.target.value)} />
         <Button disabled={sibuk || !kunci.trim()}>{sibuk ? "Memeriksa" : "Pasang"}</Button>
@@ -66,6 +67,7 @@ export function PanelCv({ ai, onUbah, onTutup }: { ai: StatusAi; onUbah: (ai: St
   return (
     <Panel judul="CV" onTutup={tutup}>
         <Galat pesan={galat} />
+        <Sambungan ai={ai} sibuk={sibuk} jalankan={jalankan} />
         <Kunci ai={ai} sibuk={sibuk} jalankan={jalankan} />
         {ai.siap && (
           <div className="flex flex-col gap-2">
@@ -107,7 +109,7 @@ export function PanelCv({ ai, onUbah, onTutup }: { ai: StatusAi; onUbah: (ai: St
             </div>
           </form>
         )}
-        <p className="text-[13px] text-muted">CV disimpan di laptop ini. PDF-nya dikirim ke Claude sekali untuk dibaca; sesudah itu hanya teksnya.</p>
+        <p className="text-[13px] text-muted">CV disimpan di laptop ini. Dengan API key, PDF-nya dikirim ke Claude sekali untuk dibaca; sesudah itu hanya teksnya.</p>
     </Panel>
   );
 }

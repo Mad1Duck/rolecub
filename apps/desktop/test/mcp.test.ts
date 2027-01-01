@@ -1,0 +1,141 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { after, test } from "node:test";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { build } from "esbuild";
+import { Ai } from "../src/ai/ai";
+import { bukaDb, kode } from "../src/db";
+import { BERKAS_JALUR } from "../src/mcp/jalur";
+import { Mcp } from "../src/mcp/mcp";
+
+const data = fs.mkdtempSync(path.join(os.tmpdir(), "rolecub-mcp-"));
+const jembatan = path.join(data, "jembatan.cjs");
+const siap = build({ entryPoints: [path.join(import.meta.dirname, "../src/mcp/jembatan.ts")], bundle: true, platform: "node", format: "cjs", outfile: jembatan });
+const beres: (() => unknown)[] = [];
+after(async () => {
+  for (const b of beres) await b();
+  fs.rmSync(data, { recursive: true, force: true, maxRetries: 5 });
+});
+
+/** PDF satu halaman berisi satu baris teks. */
+function pdf(teks: string) {
+  const isi = `BT /F1 12 Tf 20 100 Td (${teks}) Tj ET`;
+  const objek = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>", "<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>", `<</Length ${isi.length}>>stream\n${isi}\nendstream`, "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"];
+  let hasil = "%PDF-1.4\n";
+  const letak = objek.map((o, i) => { const n = hasil.length; hasil += `${i + 1} 0 obj${o}endobj\n`; return n; });
+  const xref = hasil.length;
+  return Buffer.from(`${hasil}xref\n0 6\n0000000000 65535 f \n${letak.map((n) => `${String(n).padStart(10, "0")} 00000 n \n`).join("")}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`);
+}
+const KONTAK = { depan: "Uji", belakang: "Coba", email: "uji@x.test", telepon: "", kota: "", negara: "", linkedin: "", situs: "" };
+const LINK = ["https://job-boards.greenhouse.io/a/jobs/1", "https://jobs.lever.co/a/2"];
+const ID = LINK.map(kode);
+const tunggu = () => new Promise((r) => setTimeout(r, 50));
+
+test("aplikasi Claude: membaca CV dan lowongan, lalu menyimpan nilai dan draf", async () => {
+  await siap;
+  const asli = globalThis.fetch;
+  globalThis.fetch = (async () => Response.json({ questions: [{ label: "Izin kerja?", required: true, fields: [{ name: "q1", type: "multi_value_single_select", values: [{ label: "Ya" }, { label: "Tidak" }] }] }] })) as typeof fetch;
+  beres.push(() => void (globalThis.fetch = asli));
+  const db = bukaDb(":memory:");
+  LINK.forEach((link, i) => {
+    db.prepare("INSERT INTO lowongan(link,sistem,papan,judul,lokasi,remote,bentuk,posting,tenggat,isi,pertama,terakhir,id) VALUES(?,?,'a',?,'Remote',1,'','2026-12-20','','ISI LOWONGAN','2026-12-30','2026-12-30',?)").run(link, i ? "lever" : "greenhouse", `Kerja ${i}`, ID[i]!);
+    db.prepare("INSERT INTO hasil VALUES(?,'engineer','cek')").run(ID[i]!);
+  });
+  const siaran: any[] = [];
+  const ai = new Ai(db, { kunci: async () => assert.fail(), buka: async () => assert.fail() }, (s) => siaran.push(s));
+  const buat = () => new Mcp({ db, ai, data, pasangan: () => "x", tampilkan: () => {} });
+  let mcp = buat();
+  beres.push(() => mcp.tutup());
+
+  const klien = new Client({ name: "uji", version: "1" });
+  await klien.connect(new StdioClientTransport({ command: process.execPath, args: [jembatan], env: { ...(process.env as Record<string, string>), ROLECUB_DATA: data } }));
+  beres.push(() => klien.close());
+  const panggil = async (name: string, isi: object = {}) => {
+    const h = (await klien.callTool({ name, arguments: { ...isi } })) as any;
+    return { galat: !!h.isError, teks: h.content[0].text as string };
+  };
+
+  // mati sampai dinyalakan, tetapi alatnya tetap dikenali
+  assert.equal(fs.existsSync(path.join(data, BERKAS_JALUR)), false);
+  const alat = (await klien.listTools()).tools;
+  assert.deepEqual(alat.map((a) => a.name), ["baca_cv", "simpan_isi_cv", "daftar_lowongan", "baca_lowongan", "simpan_nilai", "simpan_draf"]);
+  assert.match(klien.getInstructions()!, /dikirim sendiri oleh pengguna/);
+  assert.match((await panggil("baca_cv")).teks, /belum terbuka/);
+
+  assert.equal(mcp.atur(true).sambungan.aktif, true);
+  assert.deepEqual((await klien.listTools()).tools, alat);
+  assert.match((await panggil("baca_cv")).teks, /Belum ada CV/);
+
+  ai.simpanCv("cv.pdf", pdf("Pengalaman React"));
+  const mentah = await panggil("baca_cv");
+  assert.match(mentah.teks, /Pengalaman React[\s\S]*simpan_isi_cv/);
+  const versi_cv = mentah.teks.match(/versi_cv: (\w+)/)![1]!;
+  assert.equal((await panggil("simpan_isi_cv", { versi_cv: "lama", teks: "x", kontak: KONTAK })).galat, true);
+  assert.equal((await panggil("simpan_isi_cv", { versi_cv, teks: "CV RAPI", kontak: KONTAK })).galat, false);
+  assert.match((await panggil("simpan_isi_cv", { versi_cv, teks: "LAIN", kontak: KONTAK })).teks, /sudah tersimpan/);
+  const rapi = (await panggil("baca_cv")).teks;
+  assert.match(rapi, /CV RAPI/);
+  assert.doesNotMatch(rapi, /simpan_isi_cv/);
+  assert.equal(ai.kontak()!.depan, "Uji");
+
+  assert.match((await panggil("daftar_lowongan")).teks, /^2 lowongan/);
+  assert.match((await panggil("daftar_lowongan", { saringan: "disimpan" })).teks, /^0 lowongan/);
+  assert.match((await panggil("daftar_lowongan", { cari: "kerja 1" })).teks, /^1 lowongan/);
+
+  const nilai = (id: string, skor = 81.6) => ({ id, skor, ringkas: "Cocok.", kuat: ["a"], kurang: [] });
+  const campur = await panggil("simpan_nilai", { versi_cv, nilai: [nilai(ID[0]!), nilai("asing")] });
+  assert.match(campur.teks, /Tidak ada yang disimpan/);
+  assert.match((await panggil("daftar_lowongan")).teks, /^2 lowongan/);
+  const sebelum = siaran.at(-1).sambungan.berubah;
+  assert.equal((await panggil("simpan_nilai", { versi_cv, nilai: [nilai(ID[0]!)] })).galat, false);
+  assert.equal(siaran.at(-1).sambungan.berubah, sebelum + 1);
+  assert.ok(siaran.at(-1).sambungan.terakhir);
+  assert.equal((db.prepare("SELECT skor FROM kecocokan WHERE id=?").get(ID[0]!) as any).skor, 82);
+  assert.match((await panggil("daftar_lowongan")).teks, /^1 lowongan/);
+
+  // draf: harus dibaca dulu, pilihannya harus persis, dan yang sudah ada tidak tertimpa diam-diam
+  const draf = { versi_cv, id: ID[0]!, surat: "Halo", jawaban: [{ nomor: 1, isi: "Mungkin", tanya: "" }] };
+  assert.match((await panggil("simpan_draf", draf)).teks, /baca_lowongan/);
+  const isi = (await panggil("baca_lowongan", { id: ID })).teks;
+  assert.match(isi, /ISI LOWONGAN/);
+  assert.match(isi, /"nomor":1,"label":"Izin kerja\?"/);
+  assert.match(isi, /tidak bisa dibaca/);
+  const simpan = await panggil("simpan_draf", draf);
+  assert.match(simpan.teks, /belum dikirim[\s\S]*Izin kerja\?/);
+  assert.equal(ai.draf(ID[0]!)!.jawaban[0]!.isi, "");
+  assert.match((await panggil("simpan_draf", draf)).teks, /Sudah ada draf/);
+  assert.equal((await panggil("simpan_draf", { ...draf, ganti: true, jawaban: [{ nomor: 1, isi: "Ya", tanya: "" }] })).galat, false);
+  assert.equal(ai.draf(ID[0]!)!.jawaban[0]!.isi, "Ya");
+  assert.ok(ai.status().sambungan.draf[ID[0]!]);
+
+  // isian salah dan alat asing
+  assert.equal((await panggil("daftar_lowongan", { jumlah: 999 })).galat, true);
+  assert.match((await panggil("toString")).teks, /tidak ada/);
+
+  // tanpa token yang benar tidak ada yang dijawab
+  const { pipa } = JSON.parse(fs.readFileSync(path.join(data, BERKAS_JALUR), "utf-8"));
+  const jawab = await new Promise<string>((selesai) => {
+    let teks = "";
+    const s = net.connect(pipa, () => s.write(`${JSON.stringify({ token: "salah", alat: "baca_cv", isi: {} })}\n`));
+    s.on("data", (d) => (teks += d)).on("end", () => selesai(teks));
+  });
+  assert.deepEqual(JSON.parse(jawab), { galat: "Token tidak cocok" });
+
+  // aplikasi dibuka ulang: menyala lagi dengan jalur baru, dan Claude tetap tersambung
+  mcp.tutup();
+  assert.match((await panggil("baca_cv")).teks, /belum terbuka/);
+  mcp = buat();
+  await tunggu();
+  assert.match((await panggil("baca_cv")).teks, /CV RAPI/);
+  ai.simpanCv("baru.pdf", pdf("Lain"));
+  assert.match((await panggil("simpan_nilai", { versi_cv, nilai: [nilai(ID[1]!)] })).teks, /sudah berganti/);
+  assert.equal(mcp.atur(false).sambungan.aktif, false);
+  assert.equal(fs.existsSync(path.join(data, BERKAS_JALUR)), false);
+  assert.match((await panggil("baca_cv")).teks, /belum terbuka/);
+  mcp = buat();
+  assert.equal(fs.existsSync(path.join(data, BERKAS_JALUR)), false);
+});

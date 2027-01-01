@@ -8,6 +8,7 @@ import type { Akun } from "./akun";
 import type { Db } from "./db";
 import { Galat } from "./galat";
 import type { Gmail } from "./gmail/gmail";
+import type { Mcp } from "./mcp/mcp";
 import type { Pembaruan } from "./pembaruan";
 import { daftar, detail, hapusLamaran, simpanLamaran } from "./lowongan";
 import { bacaKriteria } from "./radar/kriteria";
@@ -43,7 +44,7 @@ async function badan<S extends z.ZodType>(c: Context, skema: S): Promise<z.infer
   return hasil.data;
 }
 
-export function buatApp({ db, sumber, ai, lamar, gmail, akun, pembaruan }: { db: Db; sumber: Sumber; ai: Ai; lamar: Lamar; gmail: Gmail; akun: Pick<Akun, "status" | "masuk" | "berhenti" | "keluar" | "hapus" | "minta">; pembaruan: Pick<Pembaruan, "status" | "cek" | "pasang"> }) {
+export function buatApp({ db, sumber, ai, mcp, lamar, gmail, akun, pembaruan }: { db: Db; sumber: Sumber; ai: Ai; mcp: Pick<Mcp, "atur" | "tampilkan">; lamar: Lamar; gmail: Gmail; akun: Pick<Akun, "status" | "masuk" | "berhenti" | "keluar" | "hapus" | "minta">; pembaruan: Pick<Pembaruan, "status" | "cek" | "pasang"> }) {
   const app = new Hono().basePath("/api/v1");
   const id = (c: Context) => c.req.param("id")!;
 
@@ -108,6 +109,9 @@ export function buatApp({ db, sumber, ai, lamar, gmail, akun, pembaruan }: { db:
   app.get("/ai/draf/:id", (c) => c.json({ draf: ai.draf(id(c)) }));
   app.post("/ai/draf/:id", (c) => c.json(ai.susun(id(c)), 202));
   app.put("/ai/draf/:id", async (c) => (ai.ubahDraf(id(c), await badan(c, drafSchema)), c.body(null, 204)));
+
+  app.put("/ai/sambungan", async (c) => c.json(mcp.atur((await badan(c, z.object({ aktif: z.boolean() }))).aktif)));
+  app.post("/ai/sambungan/berkas", (c) => (mcp.tampilkan(), c.body(null, 204)));
 
   app.post("/ai/susulan/:id", (c) => c.json(ai.susul(id(c)), 202));
   app.put("/ai/susulan/:id", async (c) => (ai.ubahSusulan(id(c), await badan(c, susulanSchema)), c.body(null, 204)));

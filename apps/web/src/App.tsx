@@ -109,7 +109,7 @@ export default function App({ akun }: { akun?: Pengguna }) {
   }, [idTampil]);
   const segarkan = useCallback(() => setVersi((n) => n + 1), []);
   // satu penilaian selesai, CV berganti, atau ada email baru: daftarnya diambil lagi
-  const tandaNilai = ai && gmail && `${ai.menilai.length} ${ai.cv?.diunggah} ${gmail.versi}`;
+  const tandaNilai = ai && gmail && `${ai.menilai.length} ${ai.cv?.diunggah} ${ai.sambungan.berubah} ${gmail.versi}`;
   const tandaLama = useRef<string>(undefined);
   useEffect(() => {
     if (tandaNilai && tandaLama.current && tandaLama.current !== tandaNilai) segarkan();

@@ -1,0 +1,42 @@
+/** Daftar alat untuk aplikasi Claude. Dipakai jembatan.ts untuk memperkenalkannya dan mcp.ts untuk memeriksa isiannya. Tidak ada alat untuk mengirim lamaran atau email. */
+import { TEKS_CV_MAKS } from "@rolecub/core";
+import { z } from "zod";
+import { BACA, DASAR, DRAF, drafSchema, kontakSchema, NILAI, nilaiSchema } from "../ai/aturan";
+
+const versi = z.string().describe("versi_cv dari baca_cv");
+
+export const SKEMA = {
+  baca_cv: z.object({}),
+  simpan_isi_cv: z.object({ versi_cv: versi, teks: z.string().trim().min(1).max(TEKS_CV_MAKS), kontak: kontakSchema }),
+  daftar_lowongan: z.object({
+    saringan: z.enum(["belum_dinilai", "disimpan", "semua"]).default("belum_dinilai").describe("disimpan = yang diberi bintang oleh pengguna"),
+    cari: z.string().max(100).default("").describe("Kata di judul, perusahaan, atau lokasi"),
+    jumlah: z.number().int().min(1).max(50).default(20),
+  }),
+  baca_lowongan: z.object({ id: z.array(z.string()).min(1).max(5) }),
+  simpan_nilai: z.object({ versi_cv: versi, nilai: z.array(nilaiSchema.extend({ id: z.string() })).min(1).max(20) }),
+  simpan_draf: z.object({ versi_cv: versi, id: z.string(), ...drafSchema.shape, ganti: z.boolean().default(false).describe("true hanya kalau pengguna setuju draf yang sudah ada diganti") }),
+};
+export type NamaAlat = keyof typeof SKEMA;
+
+const KETERANGAN: Record<NamaAlat, { judul: string; isi: string }> = {
+  baca_cv: { judul: "Baca CV", isi: "Membaca CV pengguna dan info tambahannya. Panggil sebelum menilai atau menulis; versi_cv-nya diminta saat menyimpan." },
+  simpan_isi_cv: { judul: "Simpan isi CV", isi: `Menyimpan CV yang sudah dirapikan. Hanya dipakai kalau baca_cv memintanya.\n\n${BACA}` },
+  daftar_lowongan: { judul: "Daftar lowongan", isi: "Daftar lowongan di Rolecub, terbaru dulu, beserta id-nya." },
+  baca_lowongan: { judul: "Baca lowongan", isi: "Membaca isi lowongan, pertanyaan formulirnya, serta nilai dan draf yang sudah ada. Paling banyak 5 sekaligus." },
+  simpan_nilai: { judul: "Simpan nilai", isi: `Menyimpan nilai kecocokan ke Rolecub. Baca CV dan isi tiap lowongannya dulu, dan nilai satu per satu.\n\n${NILAI}` },
+  simpan_draf: { judul: "Simpan draf lamaran", isi: `Menyimpan draf lamaran ke Rolecub. Lamarannya tidak dikirim.\n\n${DRAF}` },
+};
+
+export const PETUNJUK = `Rolecub adalah aplikasi pencari kerja di laptop pengguna.
+
+${DASAR}
+
+Urutannya: baca_cv, daftar_lowongan, baca_lowongan, lalu simpan_nilai atau simpan_draf. Kalau diminta menilai banyak lowongan, kerjakan per 5 sampai habis. Lamaran selalu dikirim sendiri oleh pengguna dari Rolecub.`;
+
+export const daftarAlat = () =>
+  (Object.keys(SKEMA) as NamaAlat[]).map((name) => {
+    const { $schema: _, ...inputSchema } = z.toJSONSchema(SKEMA[name], { io: "input" });
+    const baca = !name.startsWith("simpan");
+    return { name, title: KETERANGAN[name].judul, description: KETERANGAN[name].isi, inputSchema, annotations: { title: KETERANGAN[name].judul, readOnlyHint: baca, destructiveHint: false, openWorldHint: false } };
+  });

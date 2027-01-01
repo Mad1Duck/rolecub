@@ -38,7 +38,7 @@ const TANYA = [
   ["Lowongannya dari mana?", "Dari halaman karier perusahaan yang memakai Greenhouse, Lever, Ashby, Workable, atau Recruitee, ditambah situs lowongan remote Himalayas, Jobicy, dan Remote OK. Hanya yang remote dan berumur paling lama 60 hari."],
   ["Apakah Rolecub melamar sendiri?", "Tidak. Rolecub mengisi formulir dan menyiapkan draf, tetapi tombol kirim selalu kamu yang menekan."],
   ["CV dan emailku disimpan di mana?", "Di laptopmu, tidak pernah di server Rolecub. Isi CV dikirim ke Claude saat kamu memakai fitur AI, dan beberapa email terakhir saat kamu meminta draf follow up."],
-  ["Apakah fitur AI-nya berbayar?", "Fitur AI memakai API key Claude milikmu sendiri. Biayanya ditagih langsung oleh Anthropic sesuai pemakaian. Tanpa API key, fitur lainnya tetap bisa dipakai."],
+  ["Apakah fitur AI-nya berbayar?", "Rolecub tidak memungut biaya. Menilai lowongan dan menulis draf bisa lewat aplikasi Claude dengan langgananmu, atau lewat API key Claude yang ditagih Anthropic sesuai pemakaian. Tanpa keduanya, fitur lainnya tetap bisa dipakai."],
   ["Bisakah akunku dihapus?", "Bisa, dari menu akun. Kriteria dan catatan lamaranmu di server ikut terhapus."],
 ];
 

@@ -10,6 +10,7 @@ import { buatApp } from "./app";
 import { bukaDb, type Db, setelan } from "./db";
 import { FormulirJendela } from "./formulir-jendela";
 import { Gmail, type Klien } from "./gmail/gmail";
+import { Mcp } from "./mcp/mcp";
 import { ambilPenanda, Pembaruan } from "./pembaruan";
 import { pindahkanToml } from "./radar/kriteria";
 import type { PesanRadar } from "./radar/proses";
@@ -90,6 +91,21 @@ function bukaProfil(akun: Akun, pembaruan: Pembaruan, siapa: Pengguna | null) {
   const sumber = siapa ? new Sinkron(db, akun.minta, siarkan("/radar")) : new Radar(db, ambil(folder), siarkan("/radar"));
   const ai = new Ai(db, brankas, siarkan("/ai"));
   const gmail = new Gmail({ klien: GOOGLE, db, brankas, bukaBrowser: (alamat) => shell.openExternal(alamat), siarkan: siarkan("/gmail") });
+  const mcp = new Mcp({
+    db,
+    ai,
+    data: pusat,
+    // isi asar tidak bisa dibuka program lain, jadi ekstensinya disalin keluar
+    pasangan() {
+      const berkas = path.join(pusat, "ekstensi-claude", "Rolecub.mcpb");
+      fs.mkdirSync(path.dirname(berkas), { recursive: true });
+      fs.writeFileSync(berkas, fs.readFileSync(path.join(__dirname, "rolecub.mcpb")));
+      // untuk Claude Code, yang tidak memakai ekstensi
+      fs.writeFileSync(path.join(path.dirname(berkas), "jembatan.cjs"), fs.readFileSync(path.join(__dirname, "jembatan.cjs")));
+      return berkas;
+    },
+    tampilkan: (berkas) => shell.showItemInFolder(berkas),
+  });
   const formulir = new FormulirJendela(db, ai, path.join(pusat, "cv-sementara"), () => jendela, siarkan("/lamar"));
   return {
     siapa,
@@ -97,13 +113,14 @@ function bukaProfil(akun: Akun, pembaruan: Pembaruan, siapa: Pengguna | null) {
     sumber,
     gmail,
     formulir,
-    server: buatApp({ db, sumber, ai, lamar: formulir, gmail, akun, pembaruan }),
+    server: buatApp({ db, sumber, ai, mcp, lamar: formulir, gmail, akun, pembaruan }),
     sibuk() {
       const { membaca, menilai, menyusun, menyusul } = ai.status();
       const surat = gmail.status();
       return membaca || !!(menilai.length + menyusun.length + menyusul.length) || surat.memeriksa || surat.menunggu || !!formulir.status() || sumber.status().berjalan;
     },
     tutup() {
+      mcp.tutup();
       formulir.tutup();
       sumber.tutup();
       aktif = false;

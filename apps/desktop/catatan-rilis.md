@@ -6,6 +6,6 @@ Aplikasi Rolecub untuk Windows (64-bit).
 
 Sesudah terpasang, versi berikutnya diunduh dan dipasang sendiri di latar.
 
-Fitur AI membutuhkan API key Claude milikmu sendiri. Saat menyambungkan Gmail, Google memperingatkan bahwa aplikasinya belum diverifikasi. Klik **Lanjutan**, lalu **Buka rolecub**. Izinnya hanya membaca.
+Fitur AI memakai aplikasi Claude dengan langgananmu, atau API key Claude milikmu sendiri. Saat menyambungkan Gmail, Google memperingatkan bahwa aplikasinya belum diverifikasi. Klik **Lanjutan**, lalu **Buka rolecub**. Izinnya hanya membaca.
 
-Baru di versi ini: kalau saldo API Claude habis, penyebabnya dijelaskan dan ada tombol **Isi saldo**. Pengguna 0.1.0 perlu memasang versi ini sekali secara manual.
+Baru di versi ini: Rolecub bisa disambungkan ke aplikasi Claude, jadi menilai lowongan dan menyusun draf bisa memakai langganan bulanan Claude. Nyalakan di panel **CV**. Pengguna 0.1.0 perlu memasang versi ini sekali secara manual.

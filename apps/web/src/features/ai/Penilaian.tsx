@@ -4,6 +4,7 @@ import { Galat, IsiSaldo } from "@/components";
 import { Panel } from "@/components/Panel";
 import { api, Button, cn } from "@rolecub/ui";
 import { useKerja } from "@/useLoad";
+import { MINTA_NILAI, salinPerintah } from "./Sambungan";
 
 const warna = (skor: number) => (skor >= 80 ? "text-ok" : skor >= 50 ? "text-warn" : "text-muted");
 
@@ -102,6 +103,8 @@ export function BarisNilai({ ai, data, onUbah, onCv }: { ai: StatusAi; data: Low
   const gagal = ai.gagal.filter((g) => g.jenis === "nilai");
   if (ai.menilai.length && ai.membaca) return <Baris teks="Claude sedang membaca CV" />;
   if (ai.menilai.length) return <Baris teks={`Menilai kecocokan, sisa ${ai.menilai.length}`} />;
+  if (ai.cv && !ai.siap && ai.sambungan.aktif)
+    return belum.length ? <Baris teks={`${belum.length} belum dinilai. Minta aplikasi Claude menilainya.`} tombol="Salin perintah" onKlik={() => salinPerintah(MINTA_NILAI)} /> : null;
   if (!ai.cv || !ai.siap) return <Baris teks="Urutkan lowongan menurut CV" tombol={ai.cv ? "Pasang AI" : "Unggah CV"} onKlik={onCv} />;
   if (!belum.length) return null;
   return (
