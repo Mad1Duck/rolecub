@@ -10,6 +10,7 @@ import { build } from "esbuild";
 import { Ai } from "../src/ai/ai";
 import { bukaDb, kode } from "../src/db";
 import { BERKAS_JALUR } from "../src/mcp/jalur";
+import { ClaudeDesktop, pilihPeluncur } from "../src/mcp/claude-desktop";
 import { Mcp } from "../src/mcp/mcp";
 
 const data = fs.mkdtempSync(path.join(os.tmpdir(), "rolecub-mcp-"));
@@ -47,7 +48,10 @@ test("aplikasi Claude: membaca CV dan lowongan, lalu menyimpan nilai dan draf", 
   });
   const siaran: any[] = [];
   const ai = new Ai(db, { kunci: async () => assert.fail(), buka: async () => assert.fail() }, (s) => siaran.push(s));
-  const buat = () => new Mcp({ db, ai, data, pasangan: () => "x", tampilkan: () => {} });
+  let lamar: any = null;
+  const formulir = { status: () => lamar, buka: async (id: string) => void (lamar = { id, judul: "Kerja 0", perusahaan: "a", keadaan: "siap", terisi: 3, kosong: ["Gaji"], pesan: "" }) };
+  const claude: string[] = [];
+  const buat = () => new Mcp({ db, ai, data, pasangan: () => "x", tampilkan: () => {}, claude: { daftarkan: () => (claude.push("daftar"), true), hapus: () => void claude.push("hapus") }, formulir });
   let mcp = buat();
   beres.push(() => mcp.tutup());
 
@@ -62,7 +66,7 @@ test("aplikasi Claude: membaca CV dan lowongan, lalu menyimpan nilai dan draf", 
   // mati sampai dinyalakan, tetapi alatnya tetap dikenali
   assert.equal(fs.existsSync(path.join(data, BERKAS_JALUR)), false);
   const alat = (await klien.listTools()).tools;
-  assert.deepEqual(alat.map((a) => a.name), ["baca_cv", "simpan_isi_cv", "daftar_lowongan", "baca_lowongan", "simpan_nilai", "simpan_draf"]);
+  assert.deepEqual(alat.map((a) => a.name), ["baca_cv", "simpan_isi_cv", "daftar_lowongan", "baca_lowongan", "simpan_nilai", "simpan_draf", "buka_formulir"]);
   assert.match(klien.getInstructions()!, /dikirim sendiri oleh pengguna/);
   assert.match((await panggil("baca_cv")).teks, /belum terbuka/);
 
@@ -112,6 +116,12 @@ test("aplikasi Claude: membaca CV dan lowongan, lalu menyimpan nilai dan draf", 
   assert.equal(ai.draf(ID[0]!)!.jawaban[0]!.isi, "Ya");
   assert.ok(ai.status().sambungan.draf[ID[0]!]);
 
+  // formulir dibuka tanpa dikirim, dan yang sedang diisi tidak tergusur
+  assert.match((await panggil("buka_formulir", { id: ID[0]! })).teks, /3 kolom terisi[\s\S]*belum dikirim[\s\S]*Gaji/);
+  assert.match((await panggil("buka_formulir", { id: ID[1]! })).teks, /masih terbuka/);
+  lamar = { ...lamar, keadaan: "terkirim" };
+  assert.equal((await panggil("buka_formulir", { id: ID[1]! })).galat, false);
+
   // isian salah dan alat asing
   assert.equal((await panggil("daftar_lowongan", { jumlah: 999 })).galat, true);
   assert.match((await panggil("toString")).teks, /tidak ada/);
@@ -133,9 +143,42 @@ test("aplikasi Claude: membaca CV dan lowongan, lalu menyimpan nilai dan draf", 
   assert.match((await panggil("baca_cv")).teks, /CV RAPI/);
   ai.simpanCv("baru.pdf", pdf("Lain"));
   assert.match((await panggil("simpan_nilai", { versi_cv, nilai: [nilai(ID[1]!)] })).teks, /sudah berganti/);
-  assert.equal(mcp.atur(false).sambungan.aktif, false);
+  assert.deepEqual(claude, ["daftar", "daftar"]);
+  const mati = mcp.atur(false).sambungan;
+  assert.deepEqual([mati.aktif, mati.terdaftar, claude.at(-1)], [false, false, "hapus"]);
   assert.equal(fs.existsSync(path.join(data, BERKAS_JALUR)), false);
   assert.match((await panggil("baca_cv")).teks, /belum terbuka/);
   mcp = buat();
   assert.equal(fs.existsSync(path.join(data, BERKAS_JALUR)), false);
+});
+
+test("pengaturan aplikasi Claude: hanya bagian Rolecub yang berubah", () => {
+  const akar = path.join(data, "claude");
+  const toko = path.join(akar, "Packages", "Claude_abc123", "LocalCache", "Roaming", "Claude");
+  const berkas = path.join(toko, "claude_desktop_config.json");
+  const isi = () => JSON.parse(fs.readFileSync(berkas, "utf-8"));
+  const claude = new ClaudeDesktop(akar, akar, () => pilihPeluncur("C:/Rolecub.exe", "C:/jembatan.cjs", "C:/data", ""));
+  assert.equal(claude.daftarkan(), false);
+
+  fs.mkdirSync(toko, { recursive: true });
+  const asli = JSON.stringify({ preferences: { a: 1 }, mcpServers: { lain: { command: "x" } } });
+  fs.writeFileSync(berkas, `\uFEFF${asli}`);
+  assert.equal(claude.daftarkan(), true);
+  assert.deepEqual(isi(), { preferences: { a: 1 }, mcpServers: { lain: { command: "x" }, rolecub: { command: "C:/Rolecub.exe", args: ["C:/jembatan.cjs"], env: { ROLECUB_DATA: "C:/data", ELECTRON_RUN_AS_NODE: "1" } } } });
+  assert.equal(fs.readFileSync(`${berkas}.sebelum-rolecub`, "utf-8"), asli);
+  claude.hapus();
+  assert.deepEqual(isi(), JSON.parse(asli));
+
+  // yang rusak dibiarkan
+  fs.writeFileSync(berkas, "{ rusak");
+  assert.equal(claude.daftarkan(), false);
+  claude.hapus();
+  assert.equal(fs.readFileSync(berkas, "utf-8"), "{ rusak");
+
+  // belum ada berkasnya
+  fs.rmSync(berkas);
+  assert.equal(claude.daftarkan(), true);
+  claude.hapus();
+  assert.deepEqual(isi(), {});
+  assert.deepEqual(pilihPeluncur("x", "j", "d", path.dirname(process.execPath)).command.toLowerCase(), process.execPath.toLowerCase());
 });

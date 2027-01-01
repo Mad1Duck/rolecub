@@ -1,7 +1,7 @@
 {
   "name": "rolecub-desktop",
   "productName": "Rolecub",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "description": "Mencari lowongan remote, menilai kecocokannya dengan CV, dan menyiapkan lamaran.",
   "author": "Rolecub",
   "private": true,

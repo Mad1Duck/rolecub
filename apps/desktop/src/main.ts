@@ -10,6 +10,7 @@ import { buatApp } from "./app";
 import { bukaDb, type Db, setelan } from "./db";
 import { FormulirJendela } from "./formulir-jendela";
 import { Gmail, type Klien } from "./gmail/gmail";
+import { ClaudeDesktop, pilihPeluncur } from "./mcp/claude-desktop";
 import { Mcp } from "./mcp/mcp";
 import { ambilPenanda, Pembaruan } from "./pembaruan";
 import { pindahkanToml } from "./radar/kriteria";
@@ -69,7 +70,7 @@ function tutupDb(db: Db) {
 }
 
 /** Data dan pekerjaan milik satu akun, atau milik laptop ini kalau tanpa akun. */
-function bukaProfil(akun: Akun, pembaruan: Pembaruan, siapa: Pengguna | null) {
+function bukaProfil(akun: Akun, pembaruan: Pembaruan, siapa: Pengguna | null, siapkanJendela: () => Promise<void>) {
   const pusat = app.getPath("userData");
   const folder = siapa ? folderAkun(siapa) : pusat;
   const berkas = path.join(folder, "rolecub.db");
@@ -91,22 +92,28 @@ function bukaProfil(akun: Akun, pembaruan: Pembaruan, siapa: Pengguna | null) {
   const sumber = siapa ? new Sinkron(db, akun.minta, siarkan("/radar")) : new Radar(db, ambil(folder), siarkan("/radar"));
   const ai = new Ai(db, brankas, siarkan("/ai"));
   const gmail = new Gmail({ klien: GOOGLE, db, brankas, bukaBrowser: (alamat) => shell.openExternal(alamat), siarkan: siarkan("/gmail") });
+  const formulir = new FormulirJendela(db, ai, path.join(pusat, "cv-sementara"), () => jendela, siarkan("/lamar"));
+  const ekstensi = path.join(pusat, "ekstensi-claude");
+  // saat mencoba dengan ROLECUB_DATA, pengaturan Claude yang sungguhan tidak disentuh
+  const [roaming, lokal] = process.env.ROLECUB_DATA ? [pusat, pusat] : [app.getPath("appData"), process.env.LOCALAPPDATA ?? path.join(app.getPath("home"), "AppData", "Local")];
+  const claude = new ClaudeDesktop(roaming, lokal, () => pilihPeluncur(app.getPath("exe"), path.join(ekstensi, "jembatan.cjs"), pusat));
   const mcp = new Mcp({
     db,
     ai,
     data: pusat,
     // isi asar tidak bisa dibuka program lain, jadi ekstensinya disalin keluar
     pasangan() {
-      const berkas = path.join(pusat, "ekstensi-claude", "Rolecub.mcpb");
-      fs.mkdirSync(path.dirname(berkas), { recursive: true });
+      const berkas = path.join(ekstensi, "Rolecub.mcpb");
+      fs.mkdirSync(ekstensi, { recursive: true });
       fs.writeFileSync(berkas, fs.readFileSync(path.join(__dirname, "rolecub.mcpb")));
-      // untuk Claude Code, yang tidak memakai ekstensi
-      fs.writeFileSync(path.join(path.dirname(berkas), "jembatan.cjs"), fs.readFileSync(path.join(__dirname, "jembatan.cjs")));
+      // dijalankan langsung oleh Claude, tanpa ekstensi
+      fs.writeFileSync(path.join(ekstensi, "jembatan.cjs"), fs.readFileSync(path.join(__dirname, "jembatan.cjs")));
       return berkas;
     },
     tampilkan: (berkas) => shell.showItemInFolder(berkas),
+    claude,
+    formulir: { status: formulir.status, buka: async (id) => (await siapkanJendela(), formulir.buka(id)) },
   });
-  const formulir = new FormulirJendela(db, ai, path.join(pusat, "cv-sementara"), () => jendela, siarkan("/lamar"));
   return {
     siapa,
     db,
@@ -146,7 +153,7 @@ function mulai() {
       // masuk lagi ke akun yang sama: datanya tidak perlu dibuka ulang
       if (siapa?.id !== profil.siapa?.id) {
         profil.tutup();
-        profil = bukaProfil(akun, pembaruan, siapa);
+        profil = bukaProfil(akun, pembaruan, siapa, siapkanJendela);
         // sesudah jawaban ke halaman yang lama terkirim
         setTimeout(() => jendela?.webContents.reload(), 100);
       }
@@ -161,7 +168,7 @@ function mulai() {
       fs.promises.rm(folderAkun(siapa), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch((error) => console.error("Folder akun belum terhapus:", error));
     },
   });
-  let profil = bukaProfil(akun, pembaruan, akun.akun());
+  let profil = bukaProfil(akun, pembaruan, akun.akun(), siapkanJendela);
 
   protocol.handle("app", (request) => {
     const { host, pathname } = new URL(request.url);
@@ -178,6 +185,13 @@ function mulai() {
       jendela.focus();
     }
   };
+
+  /** Halaman yang baru dimuat menutup formulir, jadi ditunggu sampai selesai. */
+  async function siapkanJendela() {
+    tampilkan();
+    const { webContents } = jendela!;
+    if (webContents.isLoading()) await new Promise<void>((selesai) => webContents.once("did-stop-loading", selesai));
+  }
 
   function bukaJendela() {
     const baru = new BrowserWindow({ width: 1320, height: 860, minWidth: 380, minHeight: 520, show: false, backgroundColor: "#ffffff", icon: IKON, webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false } });

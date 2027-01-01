@@ -33,7 +33,7 @@ export class Ai {
   private membaca?: Promise<{ teks: string }>;
   private klien?: Anthropic;
   private ditutup = false;
-  private sambungan = { berubah: 0, draf: {} as Record<string, number> };
+  sambungan = { terdaftar: false, berubah: 0, draf: {} as Record<string, number> };
   private bekerja = new Set<Promise<void>>();
 
   constructor(private db: Db, private brankas: Brankas, private siarkan: (status: StatusAi) => void) {}

@@ -78,8 +78,8 @@ export type StatusAi = {
   menyusun: string[];
   /** Lowongan yang follow up-nya sedang ditulis. */
   menyusul: string[];
-  /** Sambungan dengan aplikasi Claude (MCP). `berubah` naik tiap kali isinya menyimpan sesuatu, `draf` berisi lowongan yang drafnya ia tulis dan urutannya. */
-  sambungan: { aktif: boolean; terakhir: string | null; berubah: number; draf: Record<string, number> };
+  /** Sambungan dengan aplikasi Claude (MCP). `terdaftar` = sudah ditulis di pengaturan aplikasi Claude. `berubah` naik tiap kali isinya menyimpan sesuatu, `draf` berisi lowongan yang drafnya ia tulis dan urutannya. */
+  sambungan: { aktif: boolean; terdaftar: boolean; terakhir: string | null; berubah: number; draf: Record<string, number> };
   gagal: { jenis: "nilai" | "draf" | "susulan" | "cv"; id: string; pesan: string }[];
 };
 

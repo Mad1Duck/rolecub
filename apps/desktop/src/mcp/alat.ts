@@ -1,4 +1,4 @@
-/** Daftar alat untuk aplikasi Claude. Dipakai jembatan.ts untuk memperkenalkannya dan mcp.ts untuk memeriksa isiannya. Tidak ada alat untuk mengirim lamaran atau email. */
+/** Daftar alat untuk aplikasi Claude. Dipakai jembatan.ts untuk memperkenalkannya dan mcp.ts untuk memeriksa isiannya. Tidak ada alat untuk mengirim lamaran atau email; formulir hanya dibukakan. */
 import { TEKS_CV_MAKS } from "@rolecub/core";
 import { z } from "zod";
 import { BACA, DASAR, DRAF, drafSchema, kontakSchema, NILAI, nilaiSchema } from "../ai/aturan";
@@ -16,6 +16,7 @@ export const SKEMA = {
   baca_lowongan: z.object({ id: z.array(z.string()).min(1).max(5) }),
   simpan_nilai: z.object({ versi_cv: versi, nilai: z.array(nilaiSchema.extend({ id: z.string() })).min(1).max(20) }),
   simpan_draf: z.object({ versi_cv: versi, id: z.string(), ...drafSchema.shape, ganti: z.boolean().default(false).describe("true hanya kalau pengguna setuju draf yang sudah ada diganti") }),
+  buka_formulir: z.object({ id: z.string() }),
 };
 export type NamaAlat = keyof typeof SKEMA;
 
@@ -26,17 +27,18 @@ const KETERANGAN: Record<NamaAlat, { judul: string; isi: string }> = {
   baca_lowongan: { judul: "Baca lowongan", isi: "Membaca isi lowongan, pertanyaan formulirnya, serta nilai dan draf yang sudah ada. Paling banyak 5 sekaligus." },
   simpan_nilai: { judul: "Simpan nilai", isi: `Menyimpan nilai kecocokan ke Rolecub. Baca CV dan isi tiap lowongannya dulu, dan nilai satu per satu.\n\n${NILAI}` },
   simpan_draf: { judul: "Simpan draf lamaran", isi: `Menyimpan draf lamaran ke Rolecub. Lamarannya tidak dikirim.\n\n${DRAF}` },
+  buka_formulir: { judul: "Buka formulir lamaran", isi: "Membuka formulir lamaran di jendela Rolecub, mengisi kolom yang dikenali dari draf yang tersimpan, dan memasang CV. Tidak mengirimnya: pengguna memeriksa lalu menekan Kirim. Hanya satu formulir sekaligus, dan hanya kalau pengguna meminta. Simpan drafnya dulu dengan simpan_draf." },
 };
 
 export const PETUNJUK = `Rolecub adalah aplikasi pencari kerja di laptop pengguna.
 
 ${DASAR}
 
-Urutannya: baca_cv, daftar_lowongan, baca_lowongan, lalu simpan_nilai atau simpan_draf. Kalau diminta menilai banyak lowongan, kerjakan per 5 sampai habis. Lamaran selalu dikirim sendiri oleh pengguna dari Rolecub.`;
+Urutannya: baca_cv, daftar_lowongan, baca_lowongan, lalu simpan_nilai atau simpan_draf. buka_formulir dipakai sesudah drafnya tersimpan. Kalau diminta menilai banyak lowongan, kerjakan per 5 sampai habis. Lamaran selalu dikirim sendiri oleh pengguna dari Rolecub.`;
 
 export const daftarAlat = () =>
   (Object.keys(SKEMA) as NamaAlat[]).map((name) => {
     const { $schema: _, ...inputSchema } = z.toJSONSchema(SKEMA[name], { io: "input" });
-    const baca = !name.startsWith("simpan");
-    return { name, title: KETERANGAN[name].judul, description: KETERANGAN[name].isi, inputSchema, annotations: { title: KETERANGAN[name].judul, readOnlyHint: baca, destructiveHint: false, openWorldHint: false } };
+    const baca = name.startsWith("baca") || name.startsWith("daftar");
+    return { name, title: KETERANGAN[name].judul, description: KETERANGAN[name].isi, inputSchema, annotations: { title: KETERANGAN[name].judul, readOnlyHint: baca, destructiveHint: false, openWorldHint: name === "buka_formulir" } };
   });

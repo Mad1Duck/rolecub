@@ -3,20 +3,32 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
-import type { Lowongan, Pertanyaan } from "@rolecub/core";
+import type { Lowongan, Pertanyaan, StatusLamar } from "@rolecub/core";
 import type { z } from "zod";
 import type { Ai } from "../ai/ai";
 import { bacaFormulir } from "../ai/formulir";
 import { type Db, setelan } from "../db";
 import { Galat } from "../galat";
 import { daftar, detail } from "../lowongan";
+import type { ClaudeDesktop } from "./claude-desktop";
 import { daftarAlat, type NamaAlat, SKEMA } from "./alat";
 import { BERKAS_JALUR, type Jalur, type Jawaban, type Permintaan } from "./jalur";
 import { teksPdf } from "./pdf";
 
 const MAKS = 1024 * 1024;
+/** Lebih pendek dari batas di jembatan.ts. */
+const TUNGGU_FORMULIR = 45_000;
 type Isi<N extends NamaAlat> = z.infer<(typeof SKEMA)[N]>;
-type Pilihan = { db: Db; ai: Ai; data: string; pasangan: () => string; tampilkan: (berkas: string) => void };
+type Pilihan = {
+  db: Db;
+  ai: Ai;
+  data: string;
+  /** Menyalin ekstensi dan jembatannya keluar dari aplikasi. */
+  pasangan: () => string;
+  tampilkan: (berkas: string) => void;
+  claude: Pick<ClaudeDesktop, "daftarkan" | "hapus">;
+  formulir: { status: () => StatusLamar; buka: (id: string) => Promise<void> };
+};
 
 export class Mcp {
   private server?: net.Server;
@@ -25,14 +37,33 @@ export class Mcp {
   private formulir = new Map<string, Pertanyaan[] | null>();
 
   constructor(private p: Pilihan) {
-    if (setelan.baca(p.db, "mcp")) this.mulai();
+    if (!setelan.baca(p.db, "mcp")) return;
+    this.mulai();
+    // diperbarui kalau letak aplikasinya berubah atau Claude menulis ulang pengaturannya
+    if (setelan.baca(p.db, "mcp_otomatis")) this.daftarkan();
   }
 
   atur(aktif: boolean) {
     setelan.tulis(this.p.db, "mcp", aktif ? "ya" : null);
     if (aktif && !this.server) this.mulai();
-    if (!aktif) this.tutup();
+    if (aktif) this.daftarkan();
+    else {
+      this.tutup();
+      if (setelan.baca(this.p.db, "mcp_otomatis")) this.p.claude.hapus();
+      this.p.ai.sambungan.terdaftar = false;
+    }
+    setelan.tulis(this.p.db, "mcp_otomatis", this.p.ai.sambungan.terdaftar ? "ya" : null);
     return this.p.ai.kabari();
+  }
+
+  private daftarkan() {
+    try {
+      this.p.pasangan();
+      this.p.ai.sambungan.terdaftar = this.p.claude.daftarkan();
+    } catch (error) {
+      console.error(error);
+      this.p.ai.sambungan.terdaftar = false;
+    }
   }
 
   /** Menunjukkan berkas ekstensinya di folder, untuk diseret ke aplikasi Claude. */
@@ -152,6 +183,21 @@ export class Mcp {
       const isi = this.p.ai.simpanDraf(versi_cv, id, { surat, jawaban }, this.formulir.get(id)!, ganti);
       const sisa = isi.filter((j) => !j.isi && (j.wajib || j.tanya)).map((j) => `- ${j.label}: ${j.tanya}`);
       return `Draf untuk ${l.judul} tersimpan, belum dikirim.${sisa.length ? `\n\nPerlu dijawab pengguna sendiri:\n${sisa.join("\n")}` : ""}`;
+    },
+
+    buka_formulir: async ({ id }) => {
+      const l = detail(this.p.db, id);
+      const { formulir } = this.p;
+      // yang sedang diisi pengguna tidak boleh hilang
+      const lain = formulir.status();
+      if (lain && lain.keadaan !== "terkirim" && lain.keadaan !== "gagal") throw new Galat(409, `Formulir ${lain.judul} di ${lain.perusahaan} masih terbuka di Rolecub. Minta pengguna menyelesaikan atau menutupnya dulu.`);
+      let jeda: NodeJS.Timeout | undefined;
+      await Promise.race([formulir.buka(id), new Promise((r) => (jeda = setTimeout(r, TUNGGU_FORMULIR)))]).finally(() => clearTimeout(jeda));
+      const s = formulir.status();
+      if (s?.id !== id) throw new Galat(409, "Formulirnya ditutup sebelum selesai dibuka");
+      if (s.keadaan === "gagal") throw new Galat(503, `${s.pesan} Alamat lowongannya: ${l.link}`);
+      const kosong = s.kosong.length ? `\nKolom wajib yang masih kosong:\n${s.kosong.map((k) => `- ${k}`).join("\n")}` : "";
+      return `Formulir ${l.judul} terbuka di Rolecub${s.keadaan === "memuat" ? " dan masih dimuat" : `, ${s.terisi} kolom terisi`}. Lamarannya belum dikirim: minta pengguna memeriksa lalu menekan Kirim di sana.${s.pesan ? `\n${s.pesan}` : ""}${kosong}`;
     },
   };
 }

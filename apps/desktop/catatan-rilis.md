@@ -8,4 +8,4 @@ Sesudah terpasang, versi berikutnya diunduh dan dipasang sendiri di latar.
 
 Fitur AI memakai aplikasi Claude dengan langgananmu, atau API key Claude milikmu sendiri. Saat menyambungkan Gmail, Google memperingatkan bahwa aplikasinya belum diverifikasi. Klik **Lanjutan**, lalu **Buka rolecub**. Izinnya hanya membaca.
 
-Baru di versi ini: Rolecub bisa disambungkan ke aplikasi Claude, jadi menilai lowongan dan menyusun draf bisa memakai langganan bulanan Claude. Nyalakan di panel **CV**. Pengguna 0.1.0 perlu memasang versi ini sekali secara manual.
+Baru di versi ini: Rolecub mendaftarkan dirinya sendiri di aplikasi Claude saat kamu klik **Sambungkan** di panel **CV**, dan Claude bisa membukakan formulir lamaran yang sudah terisi. Kamu tetap yang mengirimnya. Pengguna 0.1.0 perlu memasang versi ini sekali secara manual.
