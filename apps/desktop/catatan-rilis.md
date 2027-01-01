@@ -6,6 +6,6 @@ Aplikasi Rolecub untuk Windows (64-bit).
 
 Sesudah terpasang, versi berikutnya diunduh dan dipasang sendiri di latar.
 
-Fitur AI membutuhkan API key Claude milikmu sendiri. Sambungan Gmail masih terbatas untuk penguji yang terdaftar.
+Fitur AI membutuhkan API key Claude milikmu sendiri. Saat menyambungkan Gmail, Google memperingatkan bahwa aplikasinya belum diverifikasi. Klik **Lanjutan**, lalu **Buka rolecub**. Izinnya hanya membaca.
 
-Baru di versi ini: tombol **Cek pembaruan** di panel Akun, jadi versi baru bisa diambil tanpa menunggu pengecekan otomatis. Pengguna 0.1.0 perlu memasang versi ini sekali secara manual.
+Baru di versi ini: panel **Email** menampilkan semua email tentang lamaranmu, dan isinya bisa dibaca langsung di Rolecub. Pengguna 0.1.0 perlu memasang versi ini sekali secara manual.

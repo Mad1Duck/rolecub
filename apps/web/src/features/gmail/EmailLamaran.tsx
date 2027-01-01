@@ -1,14 +1,14 @@
-import { type EmailLowongan, hariTanpaKabar, type JenisEmail, type Lowongan, NAMA_TAHAP, type StatusAi, type StatusGmail, type Susulan, usulanTahap } from "@rolecub/core";
+import { type EmailLowongan, hariTanpaKabar, type Lowongan, NAMA_TAHAP, type StatusAi, type StatusGmail, type Susulan, usulanTahap } from "@rolecub/core";
 import { api, Button, cn, Input, isian } from "@rolecub/ui";
 import { ExternalLink } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Gagal, waktu } from "@/components";
+import { Gagal } from "@/components";
 import { attempt, useLoad } from "@/useLoad";
 import type { Simpan } from "../lowongan/useLowongan";
+import { DaftarEmail } from "./DaftarEmail";
 
 const JEDA_MS = 800;
-const NAMA_JENIS: Record<JenisEmail, string> = { konfirmasi: "Lamaran diterima sistem", interview: "Undangan interview", diterima: "Tawaran kerja", ditolak: "Ditolak", lain: "" };
 
 function FollowUp({ id, susulan, balas, alamat }: { id: string; susulan: Susulan; balas: EmailLowongan["balas"]; alamat: string }) {
   const [isi, setIsi] = useState<Susulan>({ perihal: susulan.perihal, isi: susulan.isi });
@@ -101,20 +101,9 @@ export function EmailLamaran({ baris, simpan, gmail, onGmail, onBuka, ai, onAi, 
       {data.susulan && !menyusul && <FollowUp key={data.susulan.versi} id={id} susulan={data.susulan} balas={data.balas} alamat={gmail.alamat} />}
 
       {data.email.length > 0 && (
-        <ul className="-mx-2 flex max-h-96 flex-col overflow-y-auto">
-          {data.email.map((e) => (
-            <li key={e.id}>
-              <a href={e.link} target="_blank" rel="noreferrer" title="Buka di Gmail" className="block rounded-lg px-2 py-2.5 hover:bg-surface">
-                <span className="flex justify-between gap-3 text-[13px] text-muted">
-                  <span className="min-w-0 truncate">{e.masuk ? e.dari.replace(/\s*<.*>$/, "").replace(/^"|"$/g, "") : "Kamu"}</span>
-                  <span className="shrink-0">{waktu(e.waktu)}</span>
-                </span>
-                <span className="mt-0.5 block truncate text-[15px] font-semibold">{e.perihal || "(tanpa perihal)"}</span>
-                <span className="mt-0.5 line-clamp-2 text-muted">{NAMA_JENIS[e.jenis] && <b className="font-semibold text-ink">{NAMA_JENIS[e.jenis]}. </b>}{e.cuplikan}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
+        <div className="max-h-[32rem] overflow-y-auto">
+          <DaftarEmail email={data.email} />
+        </div>
       )}
       {kata === undefined ? (
         <p className="text-[13px] text-muted">

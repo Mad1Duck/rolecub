@@ -161,6 +161,8 @@ test("email dicocokkan ke lamarannya, mengusulkan tahap, dan tidak diunduh dua k
   assert.ok(!s.g.minta.some((m) => m.endsWith("/c")));
   assert.deepEqual(s.gmail.email(ID[0]!).email.map((e) => [e.id, e.jenis]), [["a", "konfirmasi"]]);
   assert.deepEqual(s.gmail.email(ID[1]!).email.map((e) => [e.id, e.jenis]), [["b", "interview"]]);
+  assert.deepEqual(s.gmail.semua().map((e) => [e.id, e.judul, e.perusahaan, e.terpotong]), [["b", "Engineer", "acme-labs", false], ["a", "Designer", "acme-labs", false]]);
+  assert.equal(s.gmail.semua()[0]!.isi, "We would like to invite you to an interview.");
   assert.equal(s.gmail.email(ID[1]!).balas!.kepada, "rina@acme.test");
   assert.equal(s.gmail.email(ID[0]!).balas, null);
   // konfirmasi otomatis tidak dihitung sebagai kabar

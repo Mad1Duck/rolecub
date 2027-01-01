@@ -14,8 +14,11 @@ Kalau Google langsung menawarkan **Create credentials**, pilih **Gmail API** dan
 Buka [Audience](https://console.cloud.google.com/auth/audience):
 
 - User type: **External**
-- Publishing status: **Testing**
-- Test users: tambahkan setiap alamat Gmail yang akan disambungkan
+- Publishing status: **In production**, lewat tombol **Publish app**
+
+Tombolnya baru aktif sesudah [Branding](https://console.cloud.google.com/auth/branding) berisi alamat situs dan kebijakan privasi (`/privasi.html` di situs Rolecub). Biarkan logonya kosong, karena logo mewajibkan verifikasi.
+
+Kalau statusnya dibiarkan **Testing**, hanya alamat di Test users yang bisa menyambung dan izinnya habis tiap 7 hari.
 
 ## 3. Buat client dan unduh JSON-nya
 
@@ -41,7 +44,7 @@ Berkas JSON-nya diabaikan git. Jangan mengirimnya lewat chat atau memasukkannya 
 ## 5. Sambungkan
 
 1. Buka Rolecub, klik **Email**, lalu **Sambungkan Gmail**.
-2. Pilih akun yang terdaftar di Test users.
+2. Pilih akun Gmail-nya.
 3. Google memperingatkan bahwa aplikasinya belum diverifikasi. Klik **Continue**.
 4. Izinkan Rolecub membaca email. Kalau ada kotak centang, centang.
 
@@ -49,13 +52,13 @@ Berkas JSON-nya diabaikan git. Jangan mengirimnya lewat chat atau memasukkannya 
 
 | Yang terlihat | Penyebab dan jalan keluarnya |
 | --- | --- |
-| "Access blocked" di browser | Alamatnya belum ada di Test users (langkah 2). |
+| "Access blocked" di browser | Statusnya masih Testing dan alamatnya belum ada di Test users (langkah 2). |
 | "Versi ini belum terdaftar di Google" | Aplikasinya dibangun tanpa berkas JSON. Ulangi langkah 4. |
 | "Gmail API belum diaktifkan" | Aktifkan di project yang sama (langkah 1), tunggu beberapa menit, lalu coba lagi. |
 | "Izin membaca Gmail belum dicentang" | Sambungkan lagi dan centang izinnya. |
 | "Izin Gmail habis" | Selama statusnya Testing, izin berlaku 7 hari. Klik **Sambungkan lagi**. |
 | "bukan dari OAuth client jenis Desktop app" saat membangun | Buat client baru berjenis Desktop app (langkah 3). |
 
-## Sebelum dipakai umum
+## Batas 100 akun
 
-Selama berstatus Testing, hanya alamat di Test users yang bisa menyambung. Membaca Gmail termasuk izin terbatas, jadi untuk umum perlu [verifikasi Google](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification) dan mungkin audit keamanan.
+Selama belum diverifikasi, paling banyak 100 akun bisa menyambungkan Gmail selama umur project, dan semuanya melihat peringatan Google. Untuk menghilangkannya perlu [verifikasi Google](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification) dan mungkin audit keamanan.

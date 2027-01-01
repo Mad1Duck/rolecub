@@ -96,7 +96,8 @@ Rolecub harus didaftarkan sekali ke Google sebelum dibangun: [panduannya](apps/d
 - Jenis emailnya dikenali di laptop dengan pola kalimat (`baca.ts`), tanpa AI. Tahap hanya berubah kalau pengguna menekan tombolnya.
 - Setelah 7 hari tanpa kabar, lowongannya ditandai Perlu follow up. Konfirmasi otomatis tidak dihitung sebagai kabar.
 - Draf follow up ditulis Claude dari CV, lowongan, dan paling banyak lima email terakhir. Aplikasi tidak bisa mengirim email.
-- Selama project Google berstatus Testing, izinnya habis tiap 7 hari dan hanya untuk Test users. Untuk umum perlu verifikasi Google untuk restricted scope.
+- Panel Email menampilkan 100 email terbaru dari semua lamaran, beserta isinya.
+- Project Google berstatus In production tanpa verifikasi: siapa saja bisa menyambung sesudah melewati peringatan Google, paling banyak 100 akun selama umur project. Batas itu hilang sesudah verifikasi restricted scope.
 
 ## Pengambilan lowongan di server
 

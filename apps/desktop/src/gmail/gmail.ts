@@ -1,11 +1,11 @@
 /** Gmail dengan izin baca saja. Yang diambil hanya email tentang lamaran yang dilacak; semuanya disimpan di laptop ini. */
 import { createHash, randomBytes } from "node:crypto";
-import type { EmailLowongan, StatusGmail } from "@rolecub/core";
+import type { Email, EmailLowongan, EmailTerlacak, StatusGmail } from "@rolecub/core";
 import type { Brankas } from "../ai/ai";
 import { type Db, setelan, transaksi } from "../db";
 import { Galat } from "../galat";
 import { bukaPintu, type Pintu } from "../pintu";
-import { alamatBalas, type Pesan, type Surat, uraikanPesan } from "./baca";
+import { alamatBalas, ISI_MAKS, type Pesan, type Surat, uraikanPesan } from "./baca";
 
 const IZIN = "https://www.googleapis.com/auth/gmail.readonly";
 const API = "https://gmail.googleapis.com/gmail/v1/users/me";
@@ -15,6 +15,8 @@ const BATAS_IZIN = 5 * 60_000;
 const BATAS_MINTA = 30_000;
 /** Email terbaru yang diperiksa per lamaran. */
 const PER_LAMARAN = 25;
+/** Email terbaru di daftar gabungan. */
+const DAFTAR_MAKS = 100;
 /** Lamaran bisa dicatat beberapa hari sesudah dikirim. */
 const MUNDUR = 3 * 86_400_000;
 const IZIN_TERSIMPAN = "gmail_izin";
@@ -23,6 +25,7 @@ const DIPERIKSA = "gmail_diperiksa";
 
 /** Identitas Rolecub di Google, ditanam saat aplikasi dibangun (scripts/build.mjs). */
 export type Klien = { id: string; rahasia: string };
+type BarisEmail = Omit<Surat, "masuk"> & { masuk: number };
 type Lacak = { id: string; papan: string; judul: string; dilamar_pada: string | null; kata: string | null };
 
 const LOKER = ["greenhouse.io", "greenhouse-mail.io", "lever.co", "ashbyhq.com", "workable.com", "workablemail.com", "recruitee.com"];
@@ -275,20 +278,28 @@ export class Gmail {
     }
   }
 
-  // ---- email satu lowongan ----
+  // ---- menampilkan email ----
+
+  private link = (utas: string) => `https://mail.google.com/mail/?authuser=${encodeURIComponent(this.baca(ALAMAT) ?? "")}#all/${encodeURIComponent(utas)}`;
+  private tampil = (e: BarisEmail): Email => ({ id: e.id, waktu: e.waktu, masuk: !!e.masuk, dari: e.dari, perihal: e.perihal, cuplikan: e.isi.replace(/\s+/g, " ").slice(0, 240), isi: e.isi, terpotong: e.isi.length >= ISI_MAKS, jenis: e.jenis, link: this.link(e.utas) });
+
+  /** Email semua lamaran, yang terbaru di atas. Yang cocok ke beberapa lamaran tampil sekali. */
+  semua(): EmailTerlacak[] {
+    const baris = this.alat.db.prepare("SELECT e.*, l.judul, l.papan FROM email e JOIN lowongan l ON l.id=e.lowongan GROUP BY e.id ORDER BY e.waktu DESC LIMIT ?").all(DAFTAR_MAKS) as (BarisEmail & { judul: string; papan: string })[];
+    return baris.map((e) => ({ ...this.tampil(e), judul: e.judul, perusahaan: e.papan }));
+  }
 
   email(id: string): EmailLowongan {
     const { db } = this.alat;
     const l = db.prepare("SELECT l.papan, k.kata FROM lowongan l LEFT JOIN kata_email k ON k.lowongan=l.id WHERE l.id=?").get(id) as { papan: string; kata: string | null } | undefined;
     if (!l) throw new Galat(404, "Lowongan tidak ditemukan");
-    const baris = db.prepare("SELECT * FROM email WHERE lowongan=? ORDER BY waktu DESC").all(id) as (Omit<Surat, "masuk"> & { masuk: number })[];
-    const link = (utas: string) => `https://mail.google.com/mail/?authuser=${encodeURIComponent(this.baca(ALAMAT) ?? "")}#all/${encodeURIComponent(utas)}`;
+    const baris = db.prepare("SELECT * FROM email WHERE lowongan=? ORDER BY waktu DESC").all(id) as BarisEmail[];
     const dibalas = baris.find((e) => e.masuk && alamatBalas(e.balas));
     return {
       kata: l.kata ?? kataAwal(l.papan),
-      email: baris.map((e) => ({ id: e.id, waktu: e.waktu, masuk: !!e.masuk, dari: e.dari, perihal: e.perihal, cuplikan: e.isi.replace(/\s+/g, " ").slice(0, 240), jenis: e.jenis, link: link(e.utas) })),
+      email: baris.map(this.tampil),
       susulan: (db.prepare("SELECT perihal, isi, versi FROM susulan WHERE lowongan=?").get(id) as EmailLowongan["susulan"] | undefined) ?? null,
-      balas: dibalas ? { kepada: alamatBalas(dibalas.balas)!, link: link(dibalas.utas) } : null,
+      balas: dibalas ? { kepada: alamatBalas(dibalas.balas)!, link: this.link(dibalas.utas) } : null,
     };
   }
 

@@ -19,8 +19,8 @@ const FITUR = [
   { judul: "Dinilai dengan CV-mu", teks: "Claude membandingkan CV dengan tiap lowongan, lalu menunjukkan yang sesuai dan yang belum terlihat.", ikon: FileText, windows: true },
   { judul: "Lamaran disiapkan", teks: "Draf surat dan jawaban ditulis dari CV-mu, lalu formulirnya terisi. Kamu yang menekan Kirim.", ikon: PenLine, windows: true },
   { judul: "Catatan di satu tempat", teks: "Lihat yang disimpan, sudah dilamar, sampai interview, lengkap dengan catatanmu.", ikon: NotebookPen },
-  { judul: "Balasan ikut tercatat", teks: "Sambungkan Gmail dengan izin baca saja. Balasan perusahaan muncul di lowongannya.", ikon: Mail, windows: true, terbatas: true },
-  { judul: "Diingatkan follow up", teks: "Tujuh hari tanpa kabar, lowongannya ditandai dan draf follow up bisa langsung dibuat.", ikon: Bell, windows: true, terbatas: true },
+  { judul: "Balasan ikut tercatat", teks: "Sambungkan Gmail dengan izin baca saja. Balasan perusahaan muncul di lowongannya.", ikon: Mail, windows: true },
+  { judul: "Diingatkan follow up", teks: "Tujuh hari tanpa kabar, lowongannya ditandai dan draf follow up bisa langsung dibuat.", ikon: Bell, windows: true },
 ];
 
 const LANGKAH = [
@@ -105,12 +105,12 @@ export default function Landing({ gagal }: { gagal: boolean }) {
           <div className={bungkus}>
             <Judul>Dari mencari sampai dapat kabar</Judul>
             <ul className="mt-12 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-              {FITUR.map(({ judul, teks, ikon: Ikon, windows, terbatas }) => (
+              {FITUR.map(({ judul, teks, ikon: Ikon, windows }) => (
                 <li key={judul}>
                   <Ikon aria-hidden className="size-6 text-accent" strokeWidth={1.75} />
                   <h3 className="mt-4 text-base font-bold">{judul}</h3>
                   <p className="mt-1.5 text-[15px] leading-relaxed text-muted">{teks}</p>
-                  {windows && <p className="mt-2 text-[13px] font-medium text-accent">Di aplikasi Windows{terbatas && ", baru untuk penguji"}</p>}
+                  {windows && <p className="mt-2 text-[13px] font-medium text-accent">Di aplikasi Windows</p>}
                 </li>
               ))}
             </ul>

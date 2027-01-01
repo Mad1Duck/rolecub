@@ -117,6 +117,7 @@ export function buatApp({ db, sumber, ai, lamar, gmail, akun, pembaruan }: { db:
   app.delete("/gmail/izin", (c) => c.json(gmail.berhenti()));
   app.delete("/gmail", async (c) => c.json(await gmail.putuskan()));
   app.post("/gmail/periksa", (c) => c.json(gmail.mulai(), 202));
+  app.get("/gmail/email", (c) => c.json(gmail.semua()));
   app.get("/gmail/email/:id", (c) => c.json(gmail.email(id(c))));
   app.put("/gmail/email/:id", async (c) => c.json(gmail.ubahKata(id(c), (await badan(c, kataSchema)).kata)));
   app.post("/gmail/email/:id/tanggapi", (c) => c.json(gmail.tanggapi(id(c))));

@@ -53,7 +53,7 @@ Akun dari login uji tidak tersambung ke akun Google. Kriteria dan catatan di aku
 
 ## Siapa yang bisa masuk
 
-Semua pemilik akun Google, walaupun project-nya masih berstatus **Testing**. Batas Test users dan masa berlaku 7 hari [tidak berlaku](https://support.google.com/cloud/answer/15549945) untuk aplikasi yang hanya meminta nama dan email. Keduanya tetap berlaku untuk sambungan Gmail, jadi jangan menghapus daftar Test users.
+Semua pemilik akun Google, walaupun project-nya masih berstatus **Testing**. Batas Test users dan masa berlaku 7 hari [tidak berlaku](https://support.google.com/cloud/answer/15549945) untuk aplikasi yang hanya meminta nama dan email. Sambungan Gmail punya syarat sendiri: [panduannya](../desktop/README.md).
 
 ## Pengelola sumber lowongan
 

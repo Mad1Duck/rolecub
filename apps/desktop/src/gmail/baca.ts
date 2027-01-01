@@ -6,7 +6,7 @@ export type Bagian = { mimeType?: string; filename?: string; headers?: { name: s
 export type Pesan = { id: string; threadId: string; labelIds?: string[]; internalDate: string; payload: Bagian };
 export type Surat = { id: string; utas: string; waktu: string; masuk: boolean; dari: string; balas: string; perihal: string; isi: string; jenis: JenisEmail };
 
-const ISI_MAKS = 8000;
+export const ISI_MAKS = 8000;
 
 function cariBagian(b: Bagian, jenis: string): string {
   if (b.mimeType === jenis && !b.filename && b.body?.data) return Buffer.from(b.body.data, "base64url").toString("utf-8");

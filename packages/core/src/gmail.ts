@@ -25,9 +25,15 @@ export type Email = {
   dari: string;
   perihal: string;
   cuplikan: string;
+  /** Teks tanpa kutipan email sebelumnya. */
+  isi: string;
+  /** Isinya lebih panjang dari yang disimpan. */
+  terpotong: boolean;
   jenis: JenisEmail;
   link: string;
 };
+/** Email di daftar gabungan, beserta lamarannya. */
+export type EmailTerlacak = Email & { judul: string; perusahaan: string };
 export type EmailLowongan = {
   /** Kata yang dicari di pengirim dan perihal. */
   kata: string;
