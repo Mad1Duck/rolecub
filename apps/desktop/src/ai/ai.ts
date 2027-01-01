@@ -1,22 +1,28 @@
 /** CV, penilaian, dan bahan lamaran. Paling banyak dua panggilan Claude bersamaan; tidak ada yang diulang sendiri karena berbayar. */
 import type Anthropic from "@anthropic-ai/sdk";
 import { createHash, randomUUID } from "node:crypto";
-import { type Draf, hariIni, type Jawaban, type StatusAi, type Susulan } from "@rolecub/core";
+import { biaya, DAFTAR_MODEL, type Draf, hariIni, type Jawaban, MODEL, type Model, type PilihanModel, type StatusAi, type Susulan, type Taksiran } from "@rolecub/core";
 import { type Db, setelan } from "../db";
 import { Galat } from "../galat";
-import { bacaCv, buatKlien, cobaKunci, type Kontak, nilai, type Percakapan, pesanGalat, susul, susun, usulkanKriteria } from "./claude";
+import { bacaCv, buatKlien, cobaKunci, type Kontak, nilai, type Percakapan, type Pemakai, pesanGalat, susul, susun, taksirMasuk, usulkanKriteria } from "./claude";
 import { bacaFormulir } from "./formulir";
 
 /** Mengunci key dengan akun Windows (safeStorage). Yang tersimpan di database hanya bentuk terkuncinya. */
 export type Brankas = { kunci: (teks: string) => Promise<Buffer>; buka: (isi: Buffer) => Promise<string> };
-type Tugas = { jenis: "nilai" | "draf" | "susulan"; id: string };
+/** `model` dicatat saat diminta, jadi mengganti pilihan tidak mengubah yang sudah disetujui harganya. */
+type Tugas = { jenis: "nilai" | "draf" | "susulan"; id: string; model: Model };
 type BarisCv = { nama: string; berkas: Uint8Array; versi: string; diunggah: string; teks: string | null; kontak: string | null; fakta: string };
 type BarisLowongan = { id: string; sistem: string; papan: string; judul: string; lokasi: string; bentuk: string; isi: string; link: string };
 
 const KUNCI = "kunci_claude";
 const SAMARAN = "kunci_claude_samaran";
 const PARALEL = 2;
-const sama = (a: Tugas) => (b: Tugas) => a.jenis === b.jenis && a.id === b.id;
+const MODEL_AWAL: PilihanModel = { nilai: "claude-haiku-5-5", tulis: "claude-opus-5-6" };
+/** Token keluar satu penilaian selama belum ada catatannya, termasuk yang dipakai berpikir. */
+const KELUAR_AWAL = 1000;
+/** Panjang CV selama belum dibaca. */
+const HURUF_CV = 6000;
+const sama = (a: Pick<Tugas, "jenis" | "id">) => (b: Tugas) => a.jenis === b.jenis && a.id === b.id;
 
 export class Ai {
   private antre: Tugas[] = [];
@@ -39,12 +45,40 @@ export class Ai {
     return {
       siap: !!kunci,
       kunci,
+      model: this.model(),
+      terpakai: (this.db.prepare("SELECT total(biaya) n FROM pemakaian WHERE hari LIKE ?").get(`${hariIni().slice(0, 7)}%`) as { n: number }).n,
       membaca: !!this.membaca,
       cv: cv ? { nama: cv.nama, fakta: cv.fakta, diunggah: cv.diunggah, teks: cv.teks } : null,
       menilai: id("nilai"),
       menyusun: id("draf"),
       menyusul: id("susulan"),
       gagal: this.gagal,
+    };
+  }
+
+  private model(): PilihanModel {
+    const baca = (untuk: keyof PilihanModel) => {
+      const isi = setelan.baca(this.db, `model_${untuk}`);
+      return isi && isi in MODEL ? (isi as Model) : MODEL_AWAL[untuk];
+    };
+    return { nilai: baca("nilai"), tulis: baca("tulis") };
+  }
+
+  pilihModel(pilihan: Partial<PilihanModel>) {
+    for (const [untuk, model] of Object.entries(pilihan)) setelan.tulis(this.db, `model_${untuk}`, model);
+    return this.kabari();
+  }
+
+  /** Klien beserta modelnya; tiap panggilan dicatat token dan biayanya. */
+  private async pakai(jenis: Tugas["jenis"] | "cv" | "kriteria", model = this.model().tulis): Promise<Pemakai> {
+    return {
+      klien: await this.sambung(),
+      model,
+      catat: (t) => {
+        const masuk = t.masuk + (t.cacheTulis ?? 0) + (t.cacheBaca ?? 0);
+        this.db.prepare("INSERT INTO pemakaian VALUES(?,?,?,?,?,?)").run(hariIni(), jenis, model, masuk, t.keluar, biaya(model, t));
+        if (!this.ditutup) this.kabari();
+      },
     };
   }
 
@@ -141,7 +175,7 @@ export class Ai {
     this.gagal = this.gagal.filter((g) => g.jenis !== "cv");
     const kerja = (async () => {
       try {
-        const { teks, kontak } = await bacaCv(await this.sambung(), cv.berkas);
+        const { teks, kontak } = await bacaCv(await this.pakai("cv"), cv.berkas);
         // CV bisa saja sudah diganti selagi dibaca
         const { changes } = this.db.prepare("UPDATE cv SET teks=?, kontak=? WHERE versi=?").run(teks, JSON.stringify(kontak), cv.versi);
         if (!changes) throw new Error("CV diganti selagi dibaca. Coba lagi.");
@@ -171,7 +205,7 @@ export class Ai {
     if (!permintaan && !cv) throw new Galat(400, "Tulis dulu pekerjaan yang kamu cari, atau unggah CV");
     try {
       const milik = cv ? { ...(await this.teksCv()), fakta: cv.fakta } : null;
-      return await usulkanKriteria(await this.sambung(), milik, permintaan, sekarang);
+      return await usulkanKriteria(await this.pakai("kriteria"), milik, permintaan, sekarang);
     } catch (error) {
       throw new Galat(503, pesanGalat(error));
     }
@@ -186,12 +220,33 @@ export class Ai {
     return cv;
   }
 
-  /** Yang sudah dinilai dengan CV sekarang dilewati. */
+  /** Yang sudah dinilai dengan CV sekarang, atau sedang dinilai, dilewati. */
+  private perluDinilai(daftar: string[], versi: string) {
+    const cari = this.db.prepare("SELECT l.id, length(l.isi) huruf FROM lowongan l LEFT JOIN kecocokan k ON k.id=l.id AND k.versi=? WHERE l.id=? AND k.id IS NULL");
+    return [...new Set(daftar)]
+      .filter((id) => ![...this.antre, ...this.jalan].some(sama({ jenis: "nilai", id })))
+      .flatMap((id) => (cari.get(versi, id) as { id: string; huruf: number | null } | undefined) ?? []);
+  }
+
   nilai(daftar: string[]) {
     const { versi } = this.siap();
-    const perlu = this.db.prepare("SELECT l.id FROM lowongan l LEFT JOIN kecocokan k ON k.id=l.id AND k.versi=? WHERE l.id=? AND k.id IS NULL");
-    for (const id of daftar) if (perlu.get(versi, id)) this.tambah({ jenis: "nilai", id });
+    const model = this.model().nilai;
+    for (const { id } of this.perluDinilai(daftar, versi)) this.tambah({ jenis: "nilai", id, model });
     return this.kabari();
+  }
+
+  /** Perkiraan token sebelum menilai, tanpa memanggil Claude. Token keluar memakai rata-rata penilaian sebelumnya kalau sudah ada. */
+  hitung(daftar: string[]): Taksiran {
+    const cv = this.siap();
+    const perlu = this.perluDinilai(daftar, cv.versi);
+    const hurufCv = (cv.teks?.length ?? HURUF_CV) + cv.fakta.length;
+    const rata = this.db.prepare("SELECT avg(keluar) n FROM (SELECT keluar FROM pemakaian WHERE jenis='nilai' AND model=? ORDER BY rowid DESC LIMIT 50)");
+    const keluar = (model: Model) => Math.round(((rata.get(model) as { n: number | null }).n ?? KELUAR_AWAL) * perlu.length);
+    return {
+      jumlah: perlu.length,
+      masuk: perlu.reduce((n, l) => n + taksirMasuk(hurufCv, l.huruf ?? 0), 0),
+      keluar: Object.fromEntries(DAFTAR_MODEL.map((m) => [m, keluar(m)])) as Taksiran["keluar"],
+    };
   }
 
   susun = (id: string) => this.tulis("draf", id);
@@ -201,7 +256,7 @@ export class Ai {
   private tulis(jenis: "draf" | "susulan", id: string) {
     this.siap();
     if (!this.db.prepare("SELECT 1 FROM lowongan WHERE id=?").get(id)) throw new Galat(404, "Lowongan tidak ditemukan");
-    this.tambah({ jenis, id });
+    this.tambah({ jenis, id, model: this.model().tulis });
     return this.kabari();
   }
 
@@ -219,7 +274,7 @@ export class Ai {
       const tugas = this.antre.shift()!;
       this.jalan.push(tugas);
       const kerja = this.kerjakan(tugas)
-        .catch((error) => void this.gagal.push({ ...tugas, pesan: pesanGalat(error) }))
+        .catch((error) => void this.gagal.push({ jenis: tugas.jenis, id: tugas.id, pesan: pesanGalat(error) }))
         .finally(() => {
           this.bekerja.delete(kerja);
           this.jalan = this.jalan.filter((t) => t !== tugas);
@@ -231,7 +286,7 @@ export class Ai {
     }
   }
 
-  private async kerjakan({ jenis, id }: Tugas) {
+  private async kerjakan({ jenis, id, model }: Tugas) {
     const { teks } = await this.teksCv();
     const cv = this.cv();
     const l = this.db.prepare("SELECT * FROM lowongan WHERE id=?").get(id) as BarisLowongan | undefined;
@@ -239,17 +294,17 @@ export class Ai {
     const isi = { judul: l.judul, perusahaan: l.papan, lokasi: l.lokasi, bentuk: l.bentuk || null, isi: l.isi };
     const milik = { teks, fakta: cv.fakta };
     if (jenis === "susulan") {
-      const h = await susul(await this.sambung(), milik, isi, this.percakapan(id));
+      const h = await susul(await this.pakai(jenis, model), milik, isi, this.percakapan(id));
       // bisa saja berhenti dilacak selagi ditulis
       this.db.prepare("INSERT OR REPLACE INTO susulan SELECT ?1,?2,?3,?4 WHERE EXISTS(SELECT 1 FROM lamaran WHERE id=?1)").run(id, h.perihal, h.isi, randomUUID());
       return;
     }
-    const [klien, formulir] = await Promise.all([this.sambung(), bacaFormulir(l)]);
+    const [pakai, formulir] = await Promise.all([this.pakai(jenis, model), bacaFormulir(l)]);
     if (jenis === "nilai") {
-      const h = await nilai(klien, milik, isi, formulir);
+      const h = await nilai(pakai, milik, isi, formulir);
       this.db.prepare("INSERT OR REPLACE INTO kecocokan VALUES(?,?,?,?,?,?)").run(id, cv.versi, h.skor, h.ringkas, JSON.stringify(h.kuat), JSON.stringify(h.kurang));
     } else {
-      const h = await susun(klien, milik, isi, formulir);
+      const h = await susun(pakai, milik, isi, formulir);
       this.db.prepare("INSERT OR REPLACE INTO draf VALUES(?,?,?,?,?)").run(id, cv.versi, h.surat, JSON.stringify(h.jawaban), formulir ? 1 : 0);
     }
   }

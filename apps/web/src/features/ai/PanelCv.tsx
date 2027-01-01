@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { Galat } from "@/components";
 import { Panel } from "@/components/Panel";
 import { useKerja } from "@/useLoad";
+import { PilihModel, Terpakai } from "./Penilaian";
 
 const base64 = (berkas: File) =>
   new Promise<string>((selesai, gagal) => {
@@ -66,6 +67,15 @@ export function PanelCv({ ai, onUbah, onTutup }: { ai: StatusAi; onUbah: (ai: St
     <Panel judul="CV" onTutup={tutup}>
         <Galat pesan={galat} />
         <Kunci ai={ai} sibuk={sibuk} jalankan={jalankan} />
+        {ai.siap && (
+          <div className="flex flex-col gap-2">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <PilihModel untuk="nilai" label="Model untuk menilai" ai={ai} sibuk={sibuk} onPilih={(kerja) => void jalankan(kerja)} />
+              <PilihModel untuk="tulis" label="Model untuk menulis" ai={ai} sibuk={sibuk} onPilih={(kerja) => void jalankan(kerja)} />
+            </div>
+            <p className="text-[13px] text-muted">Model untuk menulis juga dipakai membaca CV dan mengisi kriteria. <Terpakai ai={ai} /></p>
+          </div>
+        )}
 
         <div className="flex items-center gap-3 rounded-xl bg-surface p-4">
           <FileText className="size-5 shrink-0 text-accent" />

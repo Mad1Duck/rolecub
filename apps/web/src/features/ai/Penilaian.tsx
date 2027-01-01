@@ -1,6 +1,9 @@
-import type { Kecocokan, Lowongan, StatusAi } from "@rolecub/core";
+import { biaya, DAFTAR_MODEL, type Kecocokan, type Lowongan, MODEL, NILAI_MAKS, type PilihanModel, type StatusAi, type Taksiran } from "@rolecub/core";
+import { useEffect, useState } from "react";
+import { Galat } from "@/components";
+import { Panel } from "@/components/Panel";
 import { api, Button, cn } from "@rolecub/ui";
-import { attempt } from "@/useLoad";
+import { useKerja } from "@/useLoad";
 
 const warna = (skor: number) => (skor >= 80 ? "text-ok" : skor >= 50 ? "text-warn" : "text-muted");
 
@@ -10,17 +13,103 @@ export const Skor = ({ nilai }: { nilai: Kecocokan }) => (
   </span>
 );
 
-export const mintaNilai = (id: string[], onUbah: (ai: StatusAi) => void) => attempt(async () => onUbah(await api<StatusAi>("/ai/nilai", { lowongan: id })));
+const dolar = (n: number) => (n < 0.01 ? "kurang dari US$0,01" : `US$${n.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+const ribuan = (n: number) => n.toLocaleString("id-ID");
+
+export const Terpakai = ({ ai }: { ai: StatusAi }) => <>Terpakai bulan ini: {ai.terpakai ? dolar(ai.terpakai) : "US$0"}.</>;
+
+export function PilihModel({ untuk, label, ai, sibuk, onPilih }: { untuk: keyof PilihanModel; label: string; ai: StatusAi; sibuk: boolean; onPilih: (kerja: () => Promise<StatusAi>) => void }) {
+  const model = ai.model[untuk];
+  return (
+    <label className="flex flex-col gap-1.5 font-semibold">
+      {label}
+      <select className="h-10 rounded-lg border bg-white px-2 text-base font-medium lg:h-9 lg:text-sm" disabled={sibuk} value={model} onChange={(e) => onPilih(() => api<StatusAi>("/ai/model", { [untuk]: e.target.value }, "PUT"))}>
+        {DAFTAR_MODEL.map((m) => <option key={m} value={m}>{MODEL[m].nama}, {MODEL[m].ciri}</option>)}
+      </select>
+      <span className="text-[13px] font-normal text-muted">US${ribuan(MODEL[model].masuk)} per sejuta token masuk, US${ribuan(MODEL[model].keluar)} keluar</span>
+    </label>
+  );
+}
+
+type Cakupan = "gagal" | "disimpan" | "semua";
+/** Pilih yang dinilai dan modelnya. Tidak ada yang dikirim ke Claude sebelum tombolnya ditekan. */
+function PanelNilai({ ai, belum, onUbah, onTutup }: { ai: StatusAi; belum: Lowongan[]; onUbah: (ai: StatusAi) => void; onTutup: () => void }) {
+  const gagal = ai.gagal.filter((g) => g.jenis === "nilai").map((g) => g.id);
+  const pilihan: Record<Cakupan, { nama: string; isi: Lowongan[] }> = {
+    gagal: { nama: "Yang tadi gagal", isi: belum.filter((b) => gagal.includes(b.id)) },
+    disimpan: { nama: "Yang disimpan (berbintang)", isi: belum.filter((b) => b.lamaran?.tahap === "disimpan") },
+    semua: { nama: "Semua yang belum dinilai", isi: belum },
+  };
+  const [cakupan, setCakupan] = useState<Cakupan>(pilihan.gagal.isi.length ? "gagal" : pilihan.disimpan.isi.length ? "disimpan" : "semua");
+  const id = pilihan[cakupan].isi.slice(0, NILAI_MAKS).map((b) => b.id);
+  const kunci = id.join();
+  const [hitungan, setHitungan] = useState<{ kunci: string; isi: Taksiran }>();
+  const [ulang, setUlang] = useState(0);
+  const { sibuk, galat, jalankan } = useKerja();
+  useEffect(() => {
+    if (!kunci) return;
+    let aktif = true;
+    void jalankan(async () => {
+      const isi = await api<Taksiran>("/ai/hitung", { lowongan: kunci.split(",") });
+      if (aktif) setHitungan({ kunci, isi });
+    });
+    return () => void (aktif = false);
+  }, [kunci, ulang, jalankan]);
+  const t = hitungan?.kunci === kunci ? hitungan.isi : undefined;
+  const model = ai.model.nilai;
+  return (
+    <Panel judul="Nilai lowongan" onTutup={onTutup}>
+      <Galat pesan={galat} />
+      <fieldset className="flex flex-col gap-1">
+        <legend className="mb-1 font-semibold">Yang dinilai</legend>
+        {(Object.keys(pilihan) as Cakupan[]).filter((k) => k !== "gagal" || pilihan.gagal.isi.length).map((k) => (
+          <label key={k} className={cn("flex min-h-10 items-center gap-2.5", pilihan[k].isi.length ? "cursor-pointer" : "text-muted")}>
+            <input type="radio" name="cakupan" className="size-4 accent-accent" checked={cakupan === k} disabled={!pilihan[k].isi.length} onChange={() => setCakupan(k)} />
+            <span className="flex-1">{pilihan[k].nama}</span>
+            <span className="tabular-nums text-muted">{ribuan(pilihan[k].isi.length)}</span>
+          </label>
+        ))}
+      </fieldset>
+      <PilihModel untuk="nilai" label="Model" ai={ai} sibuk={sibuk} onPilih={(kerja) => void jalankan(async () => onUbah(await kerja()))} />
+      <div role="status" className="rounded-xl bg-surface p-4">
+        {t ? (
+          <>
+            <p className="text-lg font-bold">Kira-kira {dolar(biaya(model, { masuk: t.masuk, keluar: t.keluar[model] }))}</p>
+            <p className="mt-1 text-[13px] text-muted">{ribuan(t.jumlah)} lowongan, sekitar {ribuan(t.masuk)} token masuk dan {ribuan(t.keluar[model])} token keluar.</p>
+          </>
+        ) : galat ? (
+          <Button variant="outline" onClick={() => setUlang((n) => n + 1)}>Hitung ulang</Button>
+        ) : (
+          <p className="text-muted">Menghitung</p>
+        )}
+        {pilihan[cakupan].isi.length > NILAI_MAKS && <p className="mt-1 text-[13px] text-muted">Sekali tekan paling banyak {NILAI_MAKS} lowongan, yang teratas dulu.</p>}
+      </div>
+      <p className="text-[13px] text-muted">Ini perkiraan; tagihannya mengikuti token yang benar-benar terpakai. <Terpakai ai={ai} /></p>
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" onClick={onTutup}>Batal</Button>
+        <Button disabled={sibuk || !t?.jumlah} onClick={() => void jalankan(async () => onUbah(await api<StatusAi>("/ai/nilai", { lowongan: id }))).then((ok) => ok && onTutup())}>
+          Nilai {t ? ribuan(t.jumlah) : ""} lowongan
+        </Button>
+      </div>
+    </Panel>
+  );
+}
 
 /** Ajakan di atas daftar: unggah CV, nilai yang belum dinilai, atau kemajuannya. */
 export function BarisNilai({ ai, data, onUbah, onCv }: { ai: StatusAi; data: Lowongan[]; onUbah: (ai: StatusAi) => void; onCv: () => void }) {
-  const belum = data.filter((b) => !b.kecocokan || b.kecocokan.usang).map((b) => b.id);
+  const [buka, setBuka] = useState(false);
+  const belum = data.filter((b) => !b.kecocokan || b.kecocokan.usang);
   const gagal = ai.gagal.filter((g) => g.jenis === "nilai");
   if (ai.menilai.length && ai.membaca) return <Baris teks="Claude sedang membaca CV" />;
   if (ai.menilai.length) return <Baris teks={`Menilai kecocokan, sisa ${ai.menilai.length}`} />;
   if (!ai.cv || !ai.siap) return <Baris teks="Urutkan lowongan menurut CV" tombol={ai.cv ? "Pasang AI" : "Unggah CV"} onKlik={onCv} />;
   if (!belum.length) return null;
-  return <Baris teks={gagal.length ? `${gagal.length} gagal dinilai. ${gagal[0]!.pesan}` : `${belum.length} belum dinilai`} galat={gagal.length > 0} tombol={gagal.length ? "Coba lagi" : "Nilai"} onKlik={() => void mintaNilai(belum.slice(0, 500), onUbah)} />;
+  return (
+    <>
+      <Baris teks={gagal.length ? `${gagal.length} gagal dinilai. ${gagal[0]!.pesan}` : `${belum.length} belum dinilai`} galat={gagal.length > 0} tombol={gagal.length ? "Coba lagi" : "Nilai"} onKlik={() => setBuka(true)} />
+      {buka && <PanelNilai ai={ai} belum={belum} onUbah={onUbah} onTutup={() => setBuka(false)} />}
+    </>
+  );
 }
 
 const Baris = ({ teks, tombol, galat, onKlik }: { teks: string; tombol?: string; galat?: boolean; onKlik?: () => void }) => (

@@ -133,6 +133,42 @@ test("CV dibaca sekali saja; penilaian dan draf memakai teksnya", async () => {
   assert.equal(s.ai.status().cv!.fakta, "Gaji 1000");
 });
 
+test("model bisa dipilih, harganya ditaksir tanpa memanggil Claude, dan pemakaian dicatat", async () => {
+  const s = siapkan();
+  assert.equal((await s.minta("POST", "/ai/hitung", { lowongan: ID })).status, 409, "belum ada key");
+  await s.minta("PUT", "/ai/kunci", { kunci: KUNCI });
+  await s.minta("PUT", "/ai/cv", { nama: "cv.pdf", berkas: PDF });
+  await s.tenang();
+  assert.equal(tiruan.badan.at(-1).model, "claude-opus-5-6");
+  assert.equal((await s.minta("PUT", "/ai/model", { nilai: "gpt" })).status, 400);
+
+  const n = tiruan.badan.length;
+  const taksir = async (lowongan: string[]) => (await s.minta("POST", "/ai/hitung", { lowongan })).data;
+  const satu = await taksir([ID[0]!, ID[0]!, "tidak-ada"]);
+  const tiga = await taksir(ID);
+  assert.equal(satu.jumlah, 1);
+  assert.equal(tiga.masuk, satu.masuk * 3);
+  assert.equal(tiga.keluar["claude-haiku-5-5"], 3000);
+  assert.equal(tiruan.badan.length, n);
+
+  // Haiku tidak menerima model cadangan
+  await s.minta("POST", "/ai/nilai", { lowongan: [ID[0]] });
+  await s.minta("PUT", "/ai/model", { nilai: "claude-sonnet-5-6" });
+  await s.tenang();
+  assert.equal(tiruan.badan.at(-1).model, "claude-haiku-5-5", "model saat ditekan yang dipakai");
+  assert.ok(!("fallbacks" in tiruan.badan.at(-1)));
+  assert.ok(!String(tiruan.header.at(-1)["anthropic-beta"] ?? "").includes("fallback"));
+  await s.minta("POST", "/ai/nilai", { lowongan: [ID[1]] });
+  await s.tenang();
+  assert.equal(tiruan.badan.at(-1).model, "claude-sonnet-5-6");
+  assert.equal(tiruan.badan.at(-1).fallbacks, "default");
+
+  // satu token masuk dan keluar tiap panggilan: Opus 24, Haiku 0,6, Sonnet 12
+  assert.ok(Math.abs(s.ai.status().terpakai - 36.6e-6) < 1e-12);
+  const sisa = await taksir(ID);
+  assert.deepEqual([sisa.jumlah, sisa.keluar["claude-haiku-5-5"], sisa.keluar["claude-opus-5-6"]], [1, 1, 1000], "yang sudah dinilai dilewati, rata-rata nyata dipakai");
+});
+
 test("kriteria diusulkan dari permintaan dan CV, dirapikan, dan tidak tersimpan sendiri", async () => {
   const s = siapkan();
   const sekarang = { nama: "", judul: ["full stack"], judul_dikecualikan: [], bentuk: ["full-time"], menerima: ["asia"], umur_maksimal_hari: null };

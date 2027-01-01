@@ -1,3 +1,24 @@
+/** Model yang bisa dipilih, dari yang termurah. Harga dalam dolar per sejuta token; periksa lagi di halaman harga Claude saat menambah model. */
+export const MODEL = {
+  "claude-haiku-5-5": { nama: "Haiku 5.5", ciri: "paling hemat", masuk: 0.1, keluar: 0.5, cache: 0.01 },
+  "claude-sonnet-5-6": { nama: "Sonnet 5.6", ciri: "seimbang", masuk: 2, keluar: 10, cache: 0.1 },
+  "claude-opus-5-6": { nama: "Opus 5.6", ciri: "paling teliti", masuk: 4, keluar: 20, cache: 0.2 },
+} as const;
+export type Model = keyof typeof MODEL;
+export const DAFTAR_MODEL = Object.keys(MODEL) as [Model, ...Model[]];
+/** `nilai` untuk menilai lowongan, `tulis` untuk membaca CV dan semua tulisan. */
+export type PilihanModel = { nilai: Model; tulis: Model };
+export type Token = { masuk: number; keluar: number; cacheTulis?: number; cacheBaca?: number };
+/** Harga dalam dolar. Menulis cache 1,25 kali harga token masuk. */
+export const biaya = (model: Model, t: Token) => {
+  const h = MODEL[model];
+  return (t.masuk * h.masuk + (t.cacheTulis ?? 0) * h.masuk * 1.25 + (t.cacheBaca ?? 0) * h.cache + t.keluar * h.keluar) / 1e6;
+};
+/** Perkiraan sebelum menilai. `jumlah` = yang benar-benar akan dinilai. */
+export type Taksiran = { jumlah: number; masuk: number; keluar: Record<Model, number> };
+/** Paling banyak dinilai sekali tekan. */
+export const NILAI_MAKS = 500;
+
 /** Penilaian Claude: seberapa cocok satu lowongan dengan CV. */
 export type Kecocokan = {
   /** 0-100 */
@@ -46,6 +67,9 @@ export type StatusAi = {
   siap: boolean;
   /** Key yang disamarkan, null = belum dipasang. */
   kunci: string | null;
+  model: PilihanModel;
+  /** Biaya bulan ini dalam dolar, dihitung dari token yang dilaporkan Claude. */
+  terpakai: number;
   /** CV sedang dibaca Claude. */
   membaca: boolean;
   cv: Cv | null;

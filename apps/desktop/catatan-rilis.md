@@ -8,4 +8,4 @@ Sesudah terpasang, versi berikutnya diunduh dan dipasang sendiri di latar.
 
 Fitur AI membutuhkan API key Claude milikmu sendiri. Sambungan Gmail masih terbatas untuk penguji yang terdaftar.
 
-Baru di versi ini: lowongan remote dari Himalayas, Jobicy, dan Remote OK. Lowongan yang sama hanya tampil sekali. Pengguna 0.1.0 perlu memasang versi ini sekali secara manual.
+Baru di versi ini: model Claude bisa dipilih (Haiku, Sonnet, atau Opus), penilaian bisa untuk lowongan berbintang saja, dan perkiraan harganya tampil sebelum menilai. Penilaian sekarang awalnya memakai Haiku 5.5 yang lebih murah; bisa diganti di panel CV. Pengguna 0.1.0 perlu memasang versi ini sekali secara manual.

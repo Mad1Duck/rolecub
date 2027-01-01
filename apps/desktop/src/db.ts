@@ -41,6 +41,8 @@ export function bukaDb(berkas: string): Db {
         CREATE TABLE susulan(lowongan TEXT PRIMARY KEY REFERENCES lowongan(id) ON DELETE CASCADE, perihal TEXT NOT NULL, isi TEXT NOT NULL, versi TEXT NOT NULL);
         PRAGMA user_version=3`),
     );
+  // token tiap panggilan Claude; `biaya` dalam dolar menurut harga saat itu
+  if (versi < 4) db.exec("CREATE TABLE pemakaian(hari TEXT NOT NULL, jenis TEXT NOT NULL, model TEXT NOT NULL, masuk INT NOT NULL, keluar INT NOT NULL, biaya REAL NOT NULL); PRAGMA user_version=4");
   return db;
 }
 

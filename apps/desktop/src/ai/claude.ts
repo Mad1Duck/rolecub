@@ -4,10 +4,11 @@
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { BENTUK, type Jawaban, type Pencarian, type Pertanyaan, UMUR_MAKS } from "@rolecub/core";
+import { BENTUK, type Jawaban, type Model, type Pencarian, type Pertanyaan, type Token, UMUR_MAKS } from "@rolecub/core";
 import { z } from "zod";
 
-export const MODEL = "claude-opus-5-6";
+/** `catat` menerima token yang terpakai, juga saat jawabannya akhirnya tidak bisa dipakai. */
+export type Pemakai = { klien: Anthropic; model: Model; catat: (token: Token) => void };
 export type Kontak = z.infer<typeof kontakSchema>;
 type Cv = { teks: string; fakta: string };
 type Lowongan = { judul: string; perusahaan: string; lokasi: string; bentuk: string | null; isi: string };
@@ -91,27 +92,28 @@ Cara mencocokkan: satu entri cocok kalau semua katanya muncul berurutan sebagai 
 export const buatKlien = (kunci: string) => new Anthropic({ apiKey: kunci, authToken: null, timeout: 5 * 60_000 });
 
 /** Memastikan key-nya diterima. Tidak memakai token. */
-export const cobaKunci = (kunci: string) => buatKlien(kunci).models.retrieve(MODEL, {}, { timeout: 20_000, maxRetries: 1 });
+export const cobaKunci = (kunci: string) => buatKlien(kunci).models.retrieve("claude-haiku-5-5", {}, { timeout: 20_000, maxRetries: 1 });
 
-async function tanya<S extends z.ZodType>(klien: Anthropic, skema: S, system: string | undefined, content: Anthropic.Beta.BetaContentBlockParam[]): Promise<z.infer<S>> {
+async function tanya<S extends z.ZodType>({ klien, model, catat }: Pemakai, skema: S, system: string | undefined, content: Anthropic.Beta.BetaContentBlockParam[]): Promise<z.infer<S>> {
   const jawaban = await klien.beta.messages.parse({
-    model: MODEL,
+    model,
     max_tokens: 16_000,
     thinking: { type: "adaptive" },
-    // permintaan yang ditolak pengaman model dicoba dengan model cadangan bawaan Claude
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
+    // permintaan yang ditolak pengaman model dicoba dengan model cadangan bawaan Claude; Haiku tidak punya cadangan
+    ...(model === "claude-haiku-5-5" ? {} : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
     output_config: { effort: "medium", format: betaZodOutputFormat(skema) },
     system,
     messages: [{ role: "user", content }],
   });
+  const { usage: u } = jawaban;
+  catat({ masuk: u.input_tokens, keluar: u.output_tokens, cacheTulis: u.cache_creation_input_tokens ?? 0, cacheBaca: u.cache_read_input_tokens ?? 0 });
   if (jawaban.stop_reason === "refusal") throw new Error("Claude menolak memproses permintaan ini");
   if (jawaban.stop_reason !== "end_turn" || !jawaban.parsed_output) throw new Error("Jawaban Claude tidak lengkap. Coba lagi.");
   return jawaban.parsed_output as z.infer<S>;
 }
 
-export async function bacaCv(klien: Anthropic, pdf: Uint8Array): Promise<{ teks: string; kontak: Kontak }> {
-  const hasil = await tanya(klien, cvSchema, undefined, [
+export async function bacaCv(pakai: Pemakai, pdf: Uint8Array): Promise<{ teks: string; kontak: Kontak }> {
+  const hasil = await tanya(pakai, cvSchema, undefined, [
     { type: "document", source: { type: "base64", media_type: "application/pdf", data: Buffer.from(pdf).toString("base64") } },
     { type: "text", text: BACA },
   ]);
@@ -119,8 +121,8 @@ export async function bacaCv(klien: Anthropic, pdf: Uint8Array): Promise<{ teks:
   return { teks: hasil.teks.trim(), kontak: hasil.kontak };
 }
 
-const bahas = <S extends z.ZodType>(klien: Anthropic, perintah: string, skema: S, cv: Cv, lowongan: Lowongan, formulir: Pertanyaan[] | null) =>
-  tanya(klien, skema, DASAR, [
+const bahas = <S extends z.ZodType>(pakai: Pemakai, perintah: string, skema: S, cv: Cv, lowongan: Lowongan, formulir: Pertanyaan[] | null) =>
+  tanya(pakai, skema, DASAR, [
     // bagian ini sama untuk semua lowongan, jadi dibaca dari cache kalau cukup panjang
     { type: "text", text: `<cv>\n${cv.teks}\n</cv>\n\n<info_tambahan>\n${cv.fakta || "(kosong)"}\n</info_tambahan>`, cache_control: { type: "ephemeral" } },
     {
@@ -129,23 +131,26 @@ const bahas = <S extends z.ZodType>(klien: Anthropic, perintah: string, skema: S
     },
   ]);
 
+/** Perkiraan token masuk satu penilaian. Kira-kira 3 huruf per token, ditambah formulir yang isinya belum diketahui. */
+export const taksirMasuk = (hurufCv: number, hurufLowongan: number) => Math.round((DASAR.length + NILAI.length + hurufCv + hurufLowongan) / 3) + 800;
+
 const bersih = (daftar: string[]) => daftar.map((x) => x.trim()).filter(Boolean).slice(0, 4);
 
-export async function nilai(klien: Anthropic, cv: Cv, lowongan: Lowongan, formulir: Pertanyaan[] | null) {
-  const hasil = await bahas(klien, NILAI, nilaiSchema, cv, lowongan, formulir);
+export async function nilai(pakai: Pemakai, cv: Cv, lowongan: Lowongan, formulir: Pertanyaan[] | null) {
+  const hasil = await bahas(pakai, NILAI, nilaiSchema, cv, lowongan, formulir);
   return { skor: Math.round(Math.min(100, Math.max(0, hasil.skor))), ringkas: hasil.ringkas.trim(), kuat: bersih(hasil.kuat), kurang: bersih(hasil.kurang) };
 }
 
-export async function susun(klien: Anthropic, cv: Cv, lowongan: Lowongan, formulir: Pertanyaan[] | null): Promise<{ surat: string; jawaban: Jawaban[] }> {
-  const hasil = await bahas(klien, DRAF, drafSchema, cv, lowongan, formulir);
+export async function susun(pakai: Pemakai, cv: Cv, lowongan: Lowongan, formulir: Pertanyaan[] | null): Promise<{ surat: string; jawaban: Jawaban[] }> {
+  const hasil = await bahas(pakai, DRAF, drafSchema, cv, lowongan, formulir);
   return { surat: hasil.surat.trim(), jawaban: (formulir ?? []).map((p, i) => pasangkan(p, hasil.jawaban.find((j) => j.nomor === i + 1))) };
 }
 
 const daftarBersih = (isi: string[]) => [...new Set(isi.map((x) => x.replace(/[,\n]/g, " ").replace(/\s+/g, " ").trim().toLowerCase()).filter((x) => x && x.length <= 80))].slice(0, 60);
 
 /** Usulan isi satu pencarian. Tidak disimpan; pengguna memeriksanya dulu. `cv` null = belum ada CV. */
-export async function usulkanKriteria(klien: Anthropic, cv: Cv | null, permintaan: string, sekarang: unknown): Promise<Pencarian> {
-  const h = await tanya(klien, kriteriaSchema, DASAR, [
+export async function usulkanKriteria(pakai: Pemakai, cv: Cv | null, permintaan: string, sekarang: unknown): Promise<Pencarian> {
+  const h = await tanya(pakai, kriteriaSchema, DASAR, [
     { type: "text", text: `<cv>\n${cv?.teks ?? "(belum ada)"}\n</cv>\n\n<info_tambahan>\n${cv?.fakta || "(kosong)"}\n</info_tambahan>` },
     { type: "text", text: `<sekarang>\n${JSON.stringify(sekarang)}\n</sekarang>\n\n<permintaan>\n${permintaan || "(kosong)"}\n</permintaan>\n\n${KRITERIA}` },
   ]);
@@ -165,9 +170,9 @@ export async function usulkanKriteria(klien: Anthropic, cv: Cv | null, permintaa
 
 export type Percakapan = { tahap: string; dilamar: string | null; hariIni: string; email: { waktu: string; dari: string; perihal: string; isi: string }[] };
 
-export async function susul(klien: Anthropic, cv: Cv, lowongan: Lowongan, percakapan: Percakapan) {
+export async function susul(pakai: Pemakai, cv: Cv, lowongan: Lowongan, percakapan: Percakapan) {
   const { email, ...keadaan } = percakapan;
-  const hasil = await tanya(klien, susulanSchema, DASAR, [
+  const hasil = await tanya(pakai, susulanSchema, DASAR, [
     { type: "text", text: `<cv>\n${cv.teks}\n</cv>\n\n<info_tambahan>\n${cv.fakta || "(kosong)"}\n</info_tambahan>` },
     { type: "text", text: `<lowongan>\n${JSON.stringify({ ...lowongan, isi: undefined })}\n${lowongan.isi}\n</lowongan>\n\n<lamaran>\n${JSON.stringify(keadaan)}\n</lamaran>\n\n<email>\n${email.map((e) => JSON.stringify(e)).join("\n") || "(belum ada)"}\n</email>\n\n${SUSULAN}` },
   ]);
