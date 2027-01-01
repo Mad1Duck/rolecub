@@ -1,5 +1,5 @@
 import type { MintaClaude, StatusAi } from "@rolecub/core";
-import { api, Button } from "@rolecub/ui";
+import { api, Button, cn } from "@rolecub/ui";
 import { Sparkles } from "lucide-react";
 import { waktu } from "@/components";
 import { attempt } from "@/useLoad";
@@ -11,6 +11,28 @@ export const mintaClaude = (isi: MintaClaude, onUbah?: (ai: StatusAi) => void) =
     onUbah?.(ai);
   }, "Tekan Enter di Claude untuk mulai");
 
+const JALUR = [
+  { utama: true, nama: "Langganan Claude", biaya: "Tanpa biaya tambahan, ikut batas langgananmu. Tekan Enter di Claude untuk mulai." },
+  { utama: false, nama: "Saldo API", biaya: "Dibayar per pemakaian dari saldo API. Berjalan langsung di sini." },
+];
+
+/** Dari mana tombol AI mengambil jatahnya. Hanya perlu kalau keduanya terpasang. */
+export const PilihJalur = ({ ai, sibuk, onPilih }: { ai: StatusAi; sibuk?: boolean; onPilih: (kerja: () => Promise<StatusAi>) => void }) => (
+  <div className="flex flex-col gap-1.5">
+    <div role="group" aria-label="Tombol AI memakai" className="grid grid-cols-2 gap-1 rounded-lg border bg-white p-1">
+      {JALUR.map(({ utama, nama }) => {
+        const dipilih = ai.sambungan.utama === utama;
+        return (
+          <button key={nama} type="button" disabled={sibuk} aria-pressed={dipilih} className={cn("min-h-8 cursor-pointer rounded-md px-2 text-[13px] font-semibold", dipilih ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface hover:text-ink")} onClick={() => dipilih || onPilih(() => api<StatusAi>("/ai/sambungan/jalur", { utama }, "PUT"))}>
+            {nama}
+          </button>
+        );
+      })}
+    </div>
+    <p className="text-[13px] text-muted">{JALUR.find((j) => j.utama === ai.sambungan.utama)!.biaya}</p>
+  </div>
+);
+
 const PasangManual = () => (
   <>
     Di aplikasi Claude, buka <strong className="font-semibold">Settings</strong>, lalu <strong className="font-semibold">Extensions</strong>. Seret berkas ini ke sana dan klik <strong className="font-semibold">Install</strong>.
@@ -20,7 +42,7 @@ const PasangManual = () => (
 
 /** Memakai aplikasi Claude dengan langganan bulanannya, sebagai pengganti API key. */
 export function Sambungan({ ai, sibuk, jalankan }: { ai: StatusAi; sibuk: boolean; jalankan: (kerja: () => Promise<StatusAi>, pesan?: string) => Promise<boolean> }) {
-  const { aktif, terdaftar, terakhir, utama } = ai.sambungan;
+  const { aktif, terdaftar, terakhir } = ai.sambungan;
   return (
     <section aria-label="Aplikasi Claude" className="flex flex-col gap-3 rounded-xl bg-surface p-4">
       <div className="flex items-center gap-3">
@@ -40,13 +62,10 @@ export function Sambungan({ ai, sibuk, jalankan }: { ai: StatusAi; sibuk: boolea
         </ol>
       )}
       {aktif && ai.siap && (
-        <label className="flex flex-col gap-1.5 font-semibold">
-          Tombol AI memakai
-          <select className="h-10 rounded-lg border bg-white px-2 text-base font-medium lg:h-9 lg:text-sm" disabled={sibuk} value={utama ? "claude" : "api"} onChange={(e) => void jalankan(() => api<StatusAi>("/ai/sambungan/jalur", { utama: e.target.value === "claude" }, "PUT"))}>
-            <option value="claude">Aplikasi Claude, dari langganan</option>
-            <option value="api">API key, dari saldo API</option>
-          </select>
-        </label>
+        <div className="flex flex-col gap-2">
+          <p className="font-semibold">Tombol AI memakai</p>
+          <PilihJalur ai={ai} sibuk={sibuk} onPilih={(kerja) => void jalankan(kerja)} />
+        </div>
       )}
       {aktif && terdaftar && (
         <details>

@@ -4,7 +4,7 @@ import { Galat, IsiSaldo } from "@/components";
 import { Panel } from "@/components/Panel";
 import { api, Button, cn } from "@rolecub/ui";
 import { attempt, useKerja } from "@/useLoad";
-import { mintaClaude } from "./Sambungan";
+import { mintaClaude, PilihJalur } from "./Sambungan";
 
 const warna = (skor: number) => (skor >= 80 ? "text-ok" : skor >= 50 ? "text-warn" : "text-muted");
 
@@ -103,19 +103,21 @@ export function BarisNilai({ ai, data, onUbah, onCv }: { ai: StatusAi; data: Low
   const gagal = ai.gagal.filter((g) => g.jenis === "nilai");
   if (ai.menilai.length && ai.membaca) return <Baris teks="Claude sedang membaca CV" />;
   if (ai.menilai.length) return <Baris teks={`Menilai kecocokan, sisa ${ai.menilai.length}`} />;
-  if (ai.cv && ai.sambungan.utama) return <NilaiLewatClaude ai={ai} data={data} belum={belum} onUbah={onUbah} />;
+  const keduanya = ai.siap && ai.sambungan.aktif;
+  const jalur = keduanya && <PilihJalur ai={ai} onPilih={(kerja) => void attempt(async () => onUbah(await kerja()))} />;
+  if (ai.cv && ai.sambungan.utama) return <NilaiLewatClaude ai={ai} data={data} belum={belum} jalur={jalur} onUbah={onUbah} />;
   if (!ai.cv || !ai.siap) return <Baris teks="Urutkan lowongan menurut CV" tombol={ai.cv ? "Pasang AI" : "Unggah CV"} onKlik={onCv} />;
   if (!belum.length) return null;
   return (
     <>
-      <Baris teks={gagal.length ? `${gagal.length} gagal dinilai. ${gagal[0]!.pesan}` : `${belum.length} belum dinilai`} galat={gagal.length > 0} tombol={gagal.length ? "Coba lagi" : "Nilai"} onKlik={() => setBuka(true)} />
+      <Baris atas={jalur} onLangganan={keduanya ? undefined : onCv} teks={gagal.length ? `${gagal.length} gagal dinilai. ${gagal[0]!.pesan}` : `${belum.length} belum dinilai`} galat={gagal.length > 0} tombol={gagal.length ? "Coba lagi" : "Nilai"} onKlik={() => setBuka(true)} />
       {buka && <PanelNilai ai={ai} belum={belum} onUbah={onUbah} onTutup={() => setBuka(false)} />}
     </>
   );
 }
 
 /** Tombol menilai lewat aplikasi Claude, atau kemajuannya selagi Claude bekerja. */
-function NilaiLewatClaude({ ai, data, belum, onUbah }: { ai: StatusAi; data: Lowongan[]; belum: Lowongan[]; onUbah: (ai: StatusAi) => void }) {
+function NilaiLewatClaude({ ai, data, belum, jalur, onUbah }: { ai: StatusAi; data: Lowongan[]; belum: Lowongan[]; jalur: React.ReactNode; onUbah: (ai: StatusAi) => void }) {
   const { diminta } = ai.sambungan;
   const minta = (isi: Lowongan[]) => () => void mintaClaude({ jenis: "nilai", lowongan: isi.slice(0, MINTA_MAKS).map((b) => b.id) }, onUbah);
   const bintang = belum.filter((b) => b.lamaran?.tahap === "disimpan");
@@ -134,6 +136,7 @@ function NilaiLewatClaude({ ai, data, belum, onUbah }: { ai: StatusAi; data: Low
         </>
       ) : (
         <>
+          {jalur}
           <p role="status" className="text-muted">{belum.length ? `${ribuan(belum.length)} belum dinilai` : "Semua sudah dinilai"}</p>
           <div className="flex flex-wrap gap-2">
             {belum.length > 0 && <Button onClick={minta(belum)}>Nilai {belum.length > MINTA_MAKS ? `${MINTA_MAKS} terbaru` : belum.length}</Button>}
@@ -146,13 +149,19 @@ function NilaiLewatClaude({ ai, data, belum, onUbah }: { ai: StatusAi; data: Low
   );
 }
 
-const Baris = ({ teks, tombol, galat, onKlik }: { teks: string; tombol?: string; galat?: boolean; onKlik?: () => void }) => (
-  <div className="mx-2 mt-3 flex min-h-13 items-center justify-between gap-3 rounded-xl bg-surface py-2 pr-2 pl-4 lg:mt-4 lg:mr-3 lg:ml-0">
-    <div className="flex flex-col gap-2">
+const Baris = ({ atas, teks, tombol, galat, onKlik, onLangganan }: { atas?: React.ReactNode; onLangganan?: () => void; teks: string; tombol?: string; galat?: boolean; onKlik?: () => void }) => (
+  <div className="mx-2 mt-3 flex flex-col gap-2.5 rounded-xl bg-surface p-2 pl-4 lg:mt-4 lg:mr-3 lg:ml-0">
+    {atas && <div className="pt-2 pr-2">{atas}</div>}
+    <div className="flex min-h-9 items-center justify-between gap-3">
       <p role="status" className={galat ? "text-danger" : "text-muted"}>{teks}</p>
-      {teks.includes(SALDO_HABIS) && <IsiSaldo />}
+      {tombol && <Button variant="outline" onClick={onKlik}>{tombol}</Button>}
     </div>
-    {tombol && <Button variant="outline" onClick={onKlik}>{tombol}</Button>}
+    {teks.includes(SALDO_HABIS) && (
+      <div className="flex flex-wrap gap-2 pb-2">
+        <IsiSaldo />
+        {onLangganan && <Button variant="outline" onClick={onLangganan}>Pakai langganan Claude</Button>}
+      </div>
+    )}
   </div>
 );
 
