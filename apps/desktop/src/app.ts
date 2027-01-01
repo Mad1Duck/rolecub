@@ -43,7 +43,7 @@ async function badan<S extends z.ZodType>(c: Context, skema: S): Promise<z.infer
   return hasil.data;
 }
 
-export function buatApp({ db, sumber, ai, lamar, gmail, akun, pembaruan }: { db: Db; sumber: Sumber; ai: Ai; lamar: Lamar; gmail: Gmail; akun: Pick<Akun, "status" | "masuk" | "berhenti" | "keluar" | "hapus" | "minta">; pembaruan: Pick<Pembaruan, "status" | "pasang"> }) {
+export function buatApp({ db, sumber, ai, lamar, gmail, akun, pembaruan }: { db: Db; sumber: Sumber; ai: Ai; lamar: Lamar; gmail: Gmail; akun: Pick<Akun, "status" | "masuk" | "berhenti" | "keluar" | "hapus" | "minta">; pembaruan: Pick<Pembaruan, "status" | "cek" | "pasang"> }) {
   const app = new Hono().basePath("/api/v1");
   const id = (c: Context) => c.req.param("id")!;
 
@@ -78,6 +78,7 @@ export function buatApp({ db, sumber, ai, lamar, gmail, akun, pembaruan }: { db:
   app.post("/sumber/hapus", async (c) => c.json(await akun.minta("POST", "/sumber/hapus", await badan(c, z.object({ sistem: z.string(), papan: z.string() })))));
 
   app.get("/pembaruan", (c) => c.json(pembaruan.status()));
+  app.post("/pembaruan/cek", async (c) => c.json(await pembaruan.cek()));
   app.post("/pembaruan", (c) => {
     if (!pembaruan.status().siap) throw new Galat(409, "Belum ada versi baru yang siap dipasang");
     // sesudah jawabannya terkirim

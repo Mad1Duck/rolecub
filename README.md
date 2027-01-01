@@ -41,7 +41,7 @@ Alamat server akun ditetapkan saat dibangun, dari `ROLECUB_SERVER` di `apps/desk
 
 Untuk merilis versi baru: naikkan `version` di `apps/desktop/package.json`, commit, push, lalu jalankan `bun run rilis` di folder itu. Pemasangnya dibangun dan diunggah ke [Releases](https://github.com/Mad1Duck/rolecub/releases), dan tombol unduh di web mengambil rilis terbaru.
 
-Aplikasi yang terpasang memeriksa rilis baru tiap 4 jam dan mengunduhnya di latar (`src/pembaruan.ts`). Dipasang saat jendelanya tertutup dan tidak ada pekerjaan yang berjalan, saat aplikasinya keluar, atau saat pengguna menekan **Mulai ulang**. Repo rilisnya tertanam di aplikasi, jadi repo itu harus tetap publik dan tidak boleh berganti nama.
+Aplikasi yang terpasang memeriksa rilis baru tiap 4 jam dan mengunduhnya di latar (`src/pembaruan.ts`). Dipasang saat jendelanya tertutup dan tidak ada pekerjaan yang berjalan, saat aplikasinya keluar, atau saat pengguna menekan **Mulai ulang**. Pengguna juga bisa menekan **Cek pembaruan** di panel Akun. Repo rilisnya tertanam di aplikasi, jadi repo itu harus tetap publik dan tidak boleh berganti nama.
 
 - Data di `%APPDATA%\Rolecub`: `rolecub.db` (SQLite), `indeks/` (daftar perusahaan), `akun.json`, dan `akun/<id>/rolecub.db` untuk tiap akun. `ROLECUB_DATA` memakai folder lain, untuk mencoba tanpa menyentuh data asli.
 - Akun pertama yang masuk membawa salinan data yang dipakai tanpa akun. Keluar mengembalikan ke data tanpa akun.

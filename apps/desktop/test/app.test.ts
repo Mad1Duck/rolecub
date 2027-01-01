@@ -59,7 +59,7 @@ function siapkan() {
   const gmail = new Gmail({ klien: null, db, brankas, bukaBrowser: async () => {}, siarkan: () => {} });
   const radar = new Radar(db, () => () => {}, () => {});
   const kiriman: unknown[] = [];
-  const app = buatApp({ db, sumber: radar, ai, lamar: { status: () => null, buka: async () => {}, isiUlang: async () => {}, tutup: () => {} }, gmail, akun: { minta: async (...isi: unknown[]) => (kiriman.push(isi), { daftar: [] }) } as never, pembaruan: { status: () => ({ siap: null }), pasang: () => assert.fail() } });
+  const app = buatApp({ db, sumber: radar, ai, lamar: { status: () => null, buka: async () => {}, isiUlang: async () => {}, tutup: () => {} }, gmail, akun: { minta: async (...isi: unknown[]) => (kiriman.push(isi), { daftar: [] }) } as never, pembaruan: { status: () => ({ versi: "0.0.0", bisa: false, mengunduh: null, siap: null }), cek: () => assert.fail(), pasang: () => assert.fail() } });
   const minta = async (method: string, alamat: string, isi?: unknown) => {
     const res = await app.request(`/api/v1${alamat}`, { method, body: isi === undefined ? undefined : JSON.stringify(isi), headers: { "content-type": "application/json" } });
     const teks = await res.text();

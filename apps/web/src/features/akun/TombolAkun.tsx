@@ -8,6 +8,7 @@ import { desktop } from "@/desktop";
 import { useLive } from "@/useLive";
 import { useKerja } from "@/useLoad";
 import { SumberLowongan } from "./SumberLowongan";
+import { VersiAplikasi } from "./VersiAplikasi";
 
 /** `akun` = pengguna di browser. Di aplikasi desktop akunnya boleh kosong. */
 export function TombolAkun({ akun }: { akun?: Pengguna }) {
@@ -46,6 +47,7 @@ export function TombolAkun({ akun }: { akun?: Pengguna }) {
               {status?.menunggu && <Button variant="outline" onClick={() => minta("/akun/masuk", "DELETE")}>Batal</Button>}
             </div>
           )}
+          {desktop && <VersiAplikasi />}
           {siapa && (
             <div className="flex items-center justify-between gap-2">
               <button type="button" disabled={sibuk} className="cursor-pointer rounded-lg px-1 font-medium text-danger" onClick={hapus}>

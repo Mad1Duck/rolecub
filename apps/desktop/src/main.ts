@@ -117,7 +117,7 @@ function mulai() {
   const penanda = path.join(app.getPath("userData"), "habis-diperbarui");
   // yang dijalankan langsung dari foldernya, tanpa pemasang, tidak diperbarui
   const terpasang = app.isPackaged && fs.existsSync(path.join(path.dirname(app.getPath("exe")), `Uninstall ${app.name}.exe`));
-  const pembaruan = new Pembaruan({ pengunduh: terpasang ? autoUpdater : null, penanda, siarkan: (status) => jendela?.webContents.send("siaran", "/pembaruan", status) });
+  const pembaruan = new Pembaruan({ versi: app.getVersion(), pengunduh: terpasang ? autoUpdater : null, penanda, siarkan: (status) => jendela?.webContents.send("siaran", "/pembaruan", status) });
   const akun = new Akun({
     server: SERVER,
     berkas: path.join(app.getPath("userData"), "akun.json"),

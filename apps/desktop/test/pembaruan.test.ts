@@ -14,10 +14,10 @@ function siapkan() {
     autoInstallOnAppQuit: false,
     disableWebInstaller: false,
     on: (nama: string, terima: (isi: any) => void) => (pendengar[nama] = terima),
-    checkForUpdates: async () => void catatan.cek++,
+    checkForUpdates: async () => (catatan.cek++, null),
     quitAndInstall: (...isi) => void catatan.pasang.push(isi),
   };
-  return { penanda, pendengar, catatan, pengunduh, p: new Pembaruan({ pengunduh, penanda, siarkan: (s) => catatan.siaran.push(s) }) };
+  return { penanda, pendengar, catatan, pengunduh, p: new Pembaruan({ versi: "1.0.0", pengunduh, penanda, siarkan: (s) => catatan.siaran.push(s) }) };
 }
 
 test("dicek berkala, dan galatnya tidak menghentikan pemeriksaan berikutnya", async () => {
@@ -39,7 +39,7 @@ test("yang siap diumumkan, dan dipasang diam-diam hanya saat menganggur", () => 
   p.periksa(true);
   assert.equal(catatan.pasang.length, 0);
   pendengar["update-downloaded"]!({ version: "9.9.9" });
-  assert.deepEqual(catatan.siaran, [{ siap: "9.9.9" }]);
+  assert.deepEqual(catatan.siaran, [{ versi: "1.0.0", bisa: true, mengunduh: null, siap: "9.9.9" }]);
   p.periksa(false);
   assert.equal(catatan.pasang.length, 0);
   p.periksa(true);
@@ -54,4 +54,31 @@ test("dipasang karena diminta: jendelanya muncul lagi", () => {
   p.pasang();
   assert.equal(catatan.pasang.length, 1);
   assert.equal(ambilPenanda(penanda), false);
+});
+
+test("dicek karena diminta: tidak menunggu jedanya, dan unduhannya terlihat", async () => {
+  const { p, catatan, pengunduh, pendengar } = siapkan();
+  p.periksa(false);
+  assert.deepEqual(await p.cek(), { versi: "1.0.0", bisa: true, mengunduh: null, siap: null });
+  assert.equal(catatan.cek, 2);
+
+  let gagal!: (galat: Error) => void;
+  const unduhan = () => new Promise((_, tolak) => (gagal = tolak));
+  pengunduh.checkForUpdates = async () => ({ isUpdateAvailable: true, updateInfo: { version: "9.9.9" }, downloadPromise: unduhan() });
+  assert.equal((await p.cek()).mengunduh, "9.9.9");
+  gagal(new Error("putus"));
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(p.status().mengunduh, null, "unduhan yang putus bisa dicoba lagi");
+
+  await p.cek();
+  pendengar["update-downloaded"]!({ version: "9.9.9" });
+  pengunduh.checkForUpdates = () => assert.fail("yang sudah siap tidak dicek lagi");
+  assert.deepEqual(await p.cek(), { versi: "1.0.0", bisa: true, mengunduh: null, siap: "9.9.9" });
+});
+
+test("dicek karena diminta: kegagalan dan aplikasi tanpa pemasang diberitahukan", async () => {
+  const { p, pengunduh, penanda } = siapkan();
+  pengunduh.checkForUpdates = () => Promise.reject(new Error("x"));
+  await assert.rejects(p.cek(), /Periksa internet/);
+  await assert.rejects(new Pembaruan({ versi: "1.0.0", pengunduh: null, penanda, siarkan: () => {} }).cek(), /tidak dipasang lewat pemasang/);
 });
