@@ -43,7 +43,7 @@ const TANYA = [
 ];
 
 const KAKI = [
-  { judul: "Rolecub", tautan: [["Unduh", UNDUH], ["Cara memasang", `${RILIS}/latest`], ["Riwayat versi", RILIS]] },
+  { judul: "Rolecub", tautan: [["Unduh", UNDUH], ["Cara memasang", `${RILIS}/latest`], ["Riwayat versi", RILIS], ["Kebijakan privasi", "/privasi.html"]] },
   { judul: "Nawasena Labs", tautan: [["nawasena-labs.com", "https://nawasena-labs.com"]] },
 ];
 

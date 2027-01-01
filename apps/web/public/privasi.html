@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kebijakan privasi - Rolecub</title>
+    <meta name="description" content="Data yang dipakai Rolecub, tempat menyimpannya, dan cara menghapusnya." />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <style>
+      body { margin: 0; background: #fff; color: #33383f; font: 16px/1.7 system-ui, "Segoe UI", sans-serif; }
+      header, main { max-width: 42rem; margin: 0 auto; padding: 0 1.25rem; }
+      header { padding-top: 1.25rem; }
+      header a { display: inline-flex; align-items: center; gap: 0.5rem; color: inherit; font-size: 1.125rem; font-weight: 700; text-decoration: none; }
+      main { padding-bottom: 5rem; }
+      h1 { margin: 2.5rem 0 0.25rem; font-size: 1.875rem; line-height: 1.25; }
+      h2 { margin: 2.5rem 0 0.5rem; font-size: 1.25rem; line-height: 1.4; }
+      p, ul { margin: 0.75rem 0; }
+      ul { padding-left: 1.25rem; }
+      li { margin: 0.4rem 0; }
+      main a { color: #3b6ea8; }
+      .tanggal { color: #6b727c; font-size: 0.9375rem; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a href="/"><img src="/logo.svg" alt="" width="32" height="32" /> Rolecub</a>
+    </header>
+    <main>
+      <h1>Kebijakan privasi</h1>
+      <p class="tanggal">Berlaku sejak 2 Januari 2027</p>
+      <p>Rolecub adalah pencari kerja remote buatan Nawasena Labs, tersedia di browser dan sebagai aplikasi Windows. Halaman ini menjelaskan data yang dipakai, tempat menyimpannya, dan cara menghapusnya. Rolecub tidak menjual data dan tidak memasang iklan.</p>
+
+      <h2>Yang disimpan di server</h2>
+      <p>Hanya kalau kamu masuk dengan Google:</p>
+      <ul>
+        <li>Nama dan nomor pengenal akun Googlemu. Alamat emailmu ikut dikirim Google saat masuk, tetapi tidak disimpan, kecuali untuk pengelola Rolecub.</li>
+        <li>Kriteria pencarian, lowongan yang kamu simpan atau lamar, tahapnya, dan catatanmu.</li>
+        <li>Sesi masuk, yang berakhir setelah 90 hari tidak dipakai. Di browser, sesi ini memakai cookie. Tidak ada cookie pelacak.</li>
+      </ul>
+      <p>Catatan teknis server dapat memuat alamat IP dan halaman yang diminta, untuk keamanan dan mencari gangguan.</p>
+
+      <h2>Yang hanya ada di laptopmu</h2>
+      <p>CV, nilai kecocokan, draf lamaran, email dari Gmail, API key Claude, dan izin Gmail disimpan oleh aplikasi Windows di laptopmu. Semuanya tidak pernah dikirim ke server Rolecub. API key dan izin Gmail disimpan dalam bentuk terenkripsi.</p>
+
+      <h2>Data Gmail</h2>
+      <p>Menyambungkan Gmail bersifat pilihan dan hanya tersedia di aplikasi Windows. Izinnya baca saja (<code>gmail.readonly</code>), jadi Rolecub tidak bisa mengirim, mengubah, atau menghapus emailmu.</p>
+      <ul>
+        <li><strong>Yang dibaca:</strong> alamat Gmailmu, serta email yang cocok dengan nama perusahaan yang kamu lamar. Aplikasi mencarinya langsung ke Google dari laptopmu.</li>
+        <li><strong>Kegunaannya:</strong> menampilkan balasan di lowongannya, mengusulkan perubahan tahap, dan mengingatkan follow up.</li>
+        <li><strong>Dikirim ke Claude:</strong> hanya saat kamu meminta draf follow up. Yang dikirim paling banyak lima email terakhir dengan perusahaan itu.</li>
+        <li><strong>Menghapusnya:</strong> putuskan Gmail di panel Email. Email yang tersimpan di laptop terhapus dan izinnya dicabut. Izinnya juga bisa dicabut dari <a href="https://myaccount.google.com/connections">akun Google</a>.</li>
+      </ul>
+      <p>Data Gmail tidak dipakai untuk iklan, tidak dijual, tidak dipakai melatih model AI, dan tidak bisa dibaca oleh Nawasena Labs.</p>
+      <p lang="en">Rolecub's use and transfer of information received from Google APIs to any other app will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
+      <h2>Fitur AI</h2>
+      <p>Fitur AI memakai API key Claude milikmu sendiri. Aplikasi mengirim data langsung dari laptopmu ke Anthropic, pembuat Claude: CV, tambahan fakta yang kamu tulis, isi lowongan, serta email seperti dijelaskan di atas. CV dibaca begitu CV dan API key terpasang; yang lain dikirim saat kamu memakai fiturnya. Anthropic mengolahnya menurut <a href="https://www.anthropic.com/legal">ketentuannya</a>.</p>
+
+      <h2>Pihak lain</h2>
+      <p>Formulir lamaran dibuka dari situs perusahaan atau penyedia formulirnya. Data yang kamu kirim di sana mengikuti kebijakan mereka. Aplikasi Windows juga menghubungi GitHub untuk memeriksa versi baru, dan situs lowongan untuk mengambil lowongan.</p>
+
+      <h2>Menghapus data</h2>
+      <p>Pilih <strong>Hapus akun</strong> di menu Akun. Akun, kriteria, dan catatan lamaranmu terhapus dari server. Kalau dilakukan dari aplikasi Windows, data akun itu di laptop ikut terhapus.</p>
+
+      <h2>Perubahan dan pertanyaan</h2>
+      <p>Kalau kebijakan ini berubah, tanggal di atas ikut diperbarui. Pertanyaan bisa dikirim lewat <a href="https://github.com/Mad1Duck/rolecub/issues">GitHub</a>. Halaman itu terbuka untuk umum, jadi jangan menulis data pribadi di sana.</p>
+    </main>
+  </body>
+</html>
