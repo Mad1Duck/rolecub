@@ -4,7 +4,7 @@
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { BENTUK, type Jawaban, type Model, type Pencarian, type Pertanyaan, type Token, UMUR_MAKS } from "@rolecub/core";
+import { BENTUK, type Jawaban, type Model, type Pencarian, type Pertanyaan, SALDO_HABIS, type Token, UMUR_MAKS } from "@rolecub/core";
 import { z } from "zod";
 
 /** `catat` menerima token yang terpakai, juga saat jawabannya akhirnya tidak bisa dipakai. */
@@ -195,8 +195,9 @@ export function pesanGalat(error: unknown): string {
   if (error instanceof Anthropic.RateLimitError) return "Batas pemakaian Claude tercapai. Coba lagi beberapa menit lagi.";
   if (error instanceof Anthropic.APIConnectionError) return "Claude tidak bisa dihubungi. Periksa internet.";
   if (error instanceof Anthropic.APIError) {
+    const isi = error.error as { error?: { type?: string; message?: string } } | undefined;
+    if (isi?.error?.type === "billing_error" || /credit balance is too low/i.test(isi?.error?.message ?? "")) return SALDO_HABIS;
     if ((error.status ?? 0) >= 500) return "Server Claude sedang bermasalah. Coba lagi nanti.";
-    const isi = error.error as { error?: { message?: string } } | undefined;
     return `Claude menolak permintaan: ${isi?.error?.message ?? error.message}`.slice(0, 300);
   }
   // selain pesan buatan sendiri, misalnya JSON yang terpotong

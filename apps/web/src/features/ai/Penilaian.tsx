@@ -1,6 +1,6 @@
-import { biaya, DAFTAR_MODEL, type Kecocokan, type Lowongan, MODEL, NILAI_MAKS, type PilihanModel, type StatusAi, type Taksiran } from "@rolecub/core";
+import { biaya, DAFTAR_MODEL, type Kecocokan, type Lowongan, MODEL, NILAI_MAKS, type PilihanModel, SALDO_HABIS, type StatusAi, type Taksiran } from "@rolecub/core";
 import { useEffect, useState } from "react";
-import { Galat } from "@/components";
+import { Galat, IsiSaldo } from "@/components";
 import { Panel } from "@/components/Panel";
 import { api, Button, cn } from "@rolecub/ui";
 import { useKerja } from "@/useLoad";
@@ -114,7 +114,10 @@ export function BarisNilai({ ai, data, onUbah, onCv }: { ai: StatusAi; data: Low
 
 const Baris = ({ teks, tombol, galat, onKlik }: { teks: string; tombol?: string; galat?: boolean; onKlik?: () => void }) => (
   <div className="mx-2 mt-3 flex min-h-13 items-center justify-between gap-3 rounded-xl bg-surface py-2 pr-2 pl-4 lg:mt-4 lg:mr-3 lg:ml-0">
-    <p role="status" className={galat ? "text-danger" : "text-muted"}>{teks}</p>
+    <div className="flex flex-col gap-2">
+      <p role="status" className={galat ? "text-danger" : "text-muted"}>{teks}</p>
+      {teks.includes(SALDO_HABIS) && <IsiSaldo />}
+    </div>
     {tombol && <Button variant="outline" onClick={onKlik}>{tombol}</Button>}
   </div>
 );

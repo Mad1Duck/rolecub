@@ -2,7 +2,7 @@ import { bursaDari, type DetailLowongan, type Lowongan, NAMA_TAHAP, namaSistem, 
 import { api, Button, cn, isian } from "@rolecub/ui";
 import { ExternalLink, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Gagal, Status, tanggal, umur } from "@/components";
+import { Gagal, Galat, Status, tanggal, umur } from "@/components";
 import { desktop } from "@/desktop";
 import { attempt, useLoad } from "@/useLoad";
 import { BahanLamaran } from "../ai/BahanLamaran";
@@ -161,7 +161,7 @@ export function Detail({ baris, simpan, ai, onAi, onCv, gmail, onGmail, onEmail,
         </p>
       </div>
 
-      {draf.gagal && <p role="alert" className="text-danger">{draf.gagal}</p>}
+      <Galat pesan={draf.gagal} />
       {baris.kecocokan && <RincianNilai nilai={baris.kecocokan} />}
       {/* dilepas selagi disusun ulang: suntingan terakhir tersimpan dulu, lalu yang baru dimuat */}
       {desktop && !draf.menyusun && <BahanLamaran id={baris.id} />}

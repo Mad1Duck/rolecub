@@ -3,7 +3,7 @@ import { api, Button, cn, Input, isian } from "@rolecub/ui";
 import { ExternalLink } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Gagal } from "@/components";
+import { Gagal, Galat } from "@/components";
 import { attempt, useLoad } from "@/useLoad";
 import type { Simpan } from "../lowongan/useLowongan";
 import { DaftarEmail } from "./DaftarEmail";
@@ -97,7 +97,7 @@ export function EmailLamaran({ baris, simpan, gmail, onGmail, onBuka, ai, onAi, 
         </div>
       )}
       {hari !== null && <p className="font-medium text-accent">Sudah {hari} hari tanpa kabar. Waktunya follow up.</p>}
-      {gagal && <p role="alert" className="text-danger">{gagal}</p>}
+      <Galat pesan={gagal} />
       {data.susulan && !menyusul && <FollowUp key={data.susulan.versi} id={id} susulan={data.susulan} balas={data.balas} alamat={gmail.alamat} />}
 
       {data.email.length > 0 && (

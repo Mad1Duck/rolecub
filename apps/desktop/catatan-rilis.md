@@ -8,4 +8,4 @@ Sesudah terpasang, versi berikutnya diunduh dan dipasang sendiri di latar.
 
 Fitur AI membutuhkan API key Claude milikmu sendiri. Saat menyambungkan Gmail, Google memperingatkan bahwa aplikasinya belum diverifikasi. Klik **Lanjutan**, lalu **Buka rolecub**. Izinnya hanya membaca.
 
-Baru di versi ini: panel **Email** menampilkan semua email tentang lamaranmu, dan isinya bisa dibaca langsung di Rolecub. Pengguna 0.1.0 perlu memasang versi ini sekali secara manual.
+Baru di versi ini: kalau saldo API Claude habis, penyebabnya dijelaskan dan ada tombol **Isi saldo**. Pengguna 0.1.0 perlu memasang versi ini sekali secara manual.

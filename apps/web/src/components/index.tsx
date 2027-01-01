@@ -1,5 +1,6 @@
-import { hariTanpaKabar, type Lowongan, NAMA_STATUS, NAMA_TAHAP, umurHari, usulanTahap } from "@rolecub/core";
+import { hariTanpaKabar, type Lowongan, NAMA_STATUS, NAMA_TAHAP, SALDO_HABIS, umurHari, usulanTahap } from "@rolecub/core";
 import { Button, cn } from "@rolecub/ui";
+import { ExternalLink } from "lucide-react";
 
 const lencana = "inline-block rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap";
 
@@ -25,7 +26,20 @@ export const Gagal = ({ pesan, onRetry }: { pesan: string; onRetry: () => void }
   </div>
 );
 
-export const Galat = ({ pesan }: { pesan: string }) => pesan && <p role="alert" className="text-danger">{pesan}</p>;
+export const IsiSaldo = () => (
+  <Button asChild variant="outline" className="self-start">
+    <a href="https://platform.claude.com/settings/billing" target="_blank" rel="noreferrer">Isi saldo <ExternalLink /></a>
+  </Button>
+);
+
+/** Kalau penyebabnya saldo API habis, tombol isi saldonya ikut tampil. */
+export const Galat = ({ pesan }: { pesan?: string }) =>
+  pesan && (
+    <div className="flex flex-col gap-2">
+      <p role="alert" className="text-danger">{pesan}</p>
+      {pesan.includes(SALDO_HABIS) && <IsiSaldo />}
+    </div>
+  );
 
 export const tanggal = (hari: string) => new Date(`${hari}T00:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
 

@@ -36,7 +36,7 @@ function Kunci({ ai, sibuk, jalankan }: { ai: StatusAi; sibuk: boolean; jalankan
         <Button disabled={sibuk || !kunci.trim()}>{sibuk ? "Memeriksa" : "Pasang"}</Button>
       </div>
       <p className="text-[13px] text-muted">
-        Buat di <a className="text-accent underline" href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer">platform.claude.com</a>. Disimpan terenkripsi dengan akun Windows ini.
+        Buat di <a className="text-accent underline" href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer">platform.claude.com</a>. Disimpan terenkripsi dengan akun Windows ini. Biayanya dari saldo API, terpisah dari langganan bulanan Claude.
       </p>
     </form>
   );
@@ -91,7 +91,7 @@ export function PanelCv({ ai, onUbah, onTutup }: { ai: StatusAi; onUbah: (ai: St
             <label htmlFor="fakta" className="font-semibold">Info yang tidak ada di CV</label>
             <textarea id="fakta" rows={5} maxLength={FAKTA_MAKS} className={cn(isian, "resize-y py-2.5 leading-normal lg:text-[15px]")} placeholder={"Bisa mulai: 1 bulan setelah diterima\nGaji yang diharapkan: …\nIzin kerja: hanya Indonesia"} value={fakta} onChange={(e) => setFakta(e.target.value)} />
             {ai.membaca && <p role="status" className="text-muted">Claude sedang membaca CV</p>}
-            {gagalBaca && <p role="alert" className="text-danger">CV belum terbaca. {gagalBaca} Dicoba lagi saat kamu menilai lowongan.</p>}
+            <Galat pesan={gagalBaca && `CV belum terbaca. ${gagalBaca} Dicoba lagi saat kamu menilai lowongan.`} />
             {ai.cv.teks && (
               <details className="mt-1">
                 <summary className="cursor-pointer font-semibold">Yang dibaca Claude dari CV</summary>

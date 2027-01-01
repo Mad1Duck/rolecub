@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
-import { hariIni } from "@rolecub/core";
+import { hariIni, SALDO_HABIS } from "@rolecub/core";
 import { Ai } from "../src/ai/ai";
 import { pasangkan } from "../src/ai/claude";
 import { alamatFormulir, uraikan } from "../src/ai/formulir";
@@ -21,7 +21,7 @@ const PDF = Buffer.from("%PDF-1.4 satu").toString("base64");
 const PDF2 = Buffer.from("%PDF-1.4 dua").toString("base64");
 
 /** Claude tiruan: mencatat semua permintaan. */
-const tiruan = { badan: [] as any[], header: [] as any[], tolak: false, kriteria: {} as object };
+const tiruan = { badan: [] as any[], header: [] as any[], tolak: false, saldoHabis: false, kriteria: {} as object };
 const claude = createServer((req, res) => {
   let isi = "";
   req.on("data", (d) => (isi += d));
@@ -30,6 +30,7 @@ const claude = createServer((req, res) => {
     const kirim = (status: number, data: unknown) => (res.writeHead(status, { "content-type": "application/json" }), res.end(JSON.stringify(data)));
     if (tiruan.tolak) return kirim(401, { type: "error", error: { type: "authentication_error", message: "x" } });
     if (req.method === "GET") return kirim(200, { type: "model", id: "claude-opus-5-6", display_name: "x", created_at: "2026-01-01T00:00:00Z" });
+    if (tiruan.saldoHabis) return kirim(400, { type: "error", error: { type: "invalid_request_error", message: "Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits." } });
     const badan = JSON.parse(isi);
     tiruan.badan.push(badan);
     const teks = badan.messages[0].content.at(-1).text as string;
@@ -46,7 +47,7 @@ after(() => claude.close());
 const LINK = ["https://jobs.lever.co/a/1", "https://jobs.lever.co/a/2", "https://jobs.lever.co/a/3"];
 const ID = LINK.map(kode);
 function siapkan() {
-  Object.assign(tiruan, { badan: [], header: [], tolak: false });
+  Object.assign(tiruan, { badan: [], header: [], tolak: false, saldoHabis: false });
   const db: Db = bukaDb(":memory:");
   for (const [i, link] of LINK.entries()) {
     db.prepare("INSERT INTO lowongan(link,sistem,papan,judul,lokasi,remote,bentuk,posting,tenggat,isi,pertama,terakhir,id) VALUES(?,'lever','a',?,'Remote',1,'','2026-12-20','','isi','2026-12-30','2026-12-30',?)").run(link, `Kerja ${i}`, ID[i]!);
@@ -211,6 +212,22 @@ test("gagal membaca CV terlihat, dan tidak diulang sendiri", async () => {
   assert.deepEqual(s.ai.status().gagal.map((g) => g.jenis), ["cv"]);
   assert.equal(tiruan.header.length, 2);
   tiruan.tolak = false;
+  await s.minta("POST", "/ai/nilai", { lowongan: [ID[0]] });
+  await s.tenang();
+  assert.deepEqual(s.ai.status().gagal, []);
+});
+
+test("saldo API habis: dijelaskan, dan CV dibaca lagi sesudah diisi", async () => {
+  const s = siapkan();
+  await s.minta("PUT", "/ai/kunci", { kunci: KUNCI });
+  tiruan.saldoHabis = true;
+  await s.minta("PUT", "/ai/cv", { nama: "cv.pdf", berkas: PDF });
+  await s.tenang();
+  assert.deepEqual(s.ai.status().gagal, [{ jenis: "cv", id: "", pesan: SALDO_HABIS }]);
+  await s.minta("POST", "/ai/nilai", { lowongan: [ID[0]] });
+  await s.tenang();
+  assert.equal(s.ai.status().gagal.find((g) => g.jenis === "nilai")?.pesan, SALDO_HABIS);
+  tiruan.saldoHabis = false;
   await s.minta("POST", "/ai/nilai", { lowongan: [ID[0]] });
   await s.tenang();
   assert.deepEqual(s.ai.status().gagal, []);

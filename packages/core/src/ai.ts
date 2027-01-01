@@ -100,3 +100,6 @@ export const PERMINTAAN_MAKS = 1000;
 export const TEKS_CV_MAKS = 30_000;
 export const FAKTA_MAKS = 5000;
 export const CV_MAKS_MB = 5;
+
+/** Pesan saat saldo API kosong; layar mengenalinya untuk menampilkan tombol isi saldo. */
+export const SALDO_HABIS = "Saldo API Claude habis. Langganan bulanan Claude tidak termasuk API, jadi saldonya diisi terpisah.";
