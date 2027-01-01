@@ -7,7 +7,7 @@ import { desktop } from "@/desktop";
 import { attempt, useLoad } from "@/useLoad";
 import { BahanLamaran } from "../ai/BahanLamaran";
 import { RincianNilai } from "../ai/Penilaian";
-import { salinPerintah } from "../ai/Sambungan";
+import { mintaClaude } from "../ai/Sambungan";
 import { EmailLamaran } from "../gmail/EmailLamaran";
 import { Isi } from "./Isi";
 import type { Simpan } from "./useLowongan";
@@ -70,14 +70,16 @@ function Catatan({ baris, simpan }: { baris: Lowongan; simpan: Simpan }) {
 }
 
 /** Meminta Claude menyusun bahan lamaran, dan kabar kegagalannya. */
-function useDraf({ id, judul, perusahaan }: Lowongan, ai: StatusAi | undefined, onAi: (ai: StatusAi) => void, onCv: () => void) {
+function useDraf(id: string, ai: StatusAi | undefined, onAi: (ai: StatusAi) => void, onCv: () => void) {
   const menyusun = !!ai?.menyusun.includes(id);
   const susun = () => {
-    if (ai?.cv && !ai.siap && ai.sambungan.aktif) return salinPerintah(`Siapkan draf lamaran di Rolecub untuk ${judul} di ${perusahaan} (id ${id}).`);
-    if (!ai?.siap || !ai.cv) return onCv();
+    const lewatClaude = ai?.sambungan.utama;
+    if (!ai?.cv || !(ai.siap || lewatClaude)) return onCv();
     void attempt(async () => {
       const { draf } = await api<{ draf: unknown }>(`/ai/draf/${id}`, undefined, "GET");
-      if (!draf || confirm("Susun ulang? Bahan lamaran yang sekarang, termasuk suntinganmu, akan diganti.")) onAi(await api<StatusAi>(`/ai/draf/${id}`));
+      if (draf && !confirm("Susun ulang? Bahan lamaran yang sekarang, termasuk suntinganmu, akan diganti.")) return;
+      if (lewatClaude) await mintaClaude({ jenis: "lamar", id });
+      else onAi(await api<StatusAi>(`/ai/draf/${id}`));
     });
   };
   return { menyusun, susun, gagal: ai?.gagal.find((g) => g.jenis === "draf" && g.id === id)?.pesan };
@@ -86,7 +88,7 @@ function useDraf({ id, judul, perusahaan }: Lowongan, ai: StatusAi | undefined, 
 type Masukan = { baris: Lowongan; simpan: Simpan; ai?: StatusAi; onAi: (ai: StatusAi) => void; onCv: () => void; gmail?: StatusGmail; onGmail: (gmail: StatusGmail) => void; onEmail: () => void; onTutup?: () => void };
 
 export function Detail({ baris, simpan, ai, onAi, onCv, gmail, onGmail, onEmail, onTutup }: Masukan) {
-  const draf = useDraf(baris, ai, onAi, onCv);
+  const draf = useDraf(baris.id, ai, onAi, onCv);
   const { data, error, reload } = useLoad<DetailLowongan>(`/lowongan/${baris.id}`);
   const { lamaran } = baris;
   // yang tidak dicantumkan perusahaan tidak perlu makan tempat
@@ -166,7 +168,7 @@ export function Detail({ baris, simpan, ai, onAi, onCv, gmail, onGmail, onEmail,
       <Galat pesan={draf.gagal} />
       {baris.kecocokan && <RincianNilai nilai={baris.kecocokan} />}
       {/* dilepas selagi disusun ulang: suntingan terakhir tersimpan dulu, lalu yang baru dimuat */}
-      {desktop && !draf.menyusun && <BahanLamaran key={ai?.sambungan.draf[baris.id]} id={baris.id} />}
+      {desktop && !draf.menyusun && <BahanLamaran key={ai?.sambungan.draf[baris.id]} id={baris.id} ubahSurat={!!ai?.sambungan.aktif} />}
 
       {gmail && lamaran && lamaran.tahap !== "disimpan" && <EmailLamaran baris={baris} simpan={simpan} gmail={gmail} onGmail={onGmail} onBuka={onEmail} ai={ai} onAi={onAi} onCv={onCv} />}
 

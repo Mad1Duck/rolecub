@@ -1,5 +1,5 @@
 /** Alamat yang dipanggil halaman, sama dengan versi server. Dipasang di app://rolecub, jadi tidak ada port yang dibuka. */
-import { CV_MAKS_MB, DAFTAR_MODEL, FAKTA_MAKS, NILAI_MAKS, PERMINTAAN_MAKS, type StatusLamar, TAHAP, TEKS_CV_MAKS } from "@rolecub/core";
+import { CV_MAKS_MB, DAFTAR_MODEL, FAKTA_MAKS, MINTA_MAKS, NILAI_MAKS, PERMINTAAN_MAKS, type StatusLamar, TAHAP, TEKS_CV_MAKS } from "@rolecub/core";
 import { kriteriaSchema } from "@rolecub/core/kriteria";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
@@ -28,6 +28,12 @@ const isiCvSchema = z.object({ fakta: z.string().trim().max(FAKTA_MAKS), teks: z
 const kunciSchema = z.object({ kunci: z.string().trim().regex(/^sk-ant-[\w-]{20,}$/, "API key Claude diawali sk-ant-") });
 const nilaiSchema = z.object({ lowongan: z.array(z.string()).min(1).max(NILAI_MAKS) });
 const modelSchema = z.object({ nilai: z.enum(DAFTAR_MODEL), tulis: z.enum(DAFTAR_MODEL) }).partial();
+const mintaSchema = z.discriminatedUnion("jenis", [
+  z.object({ jenis: z.literal("nilai"), lowongan: z.array(z.string()).min(1).max(MINTA_MAKS) }),
+  z.object({ jenis: z.literal("pilih") }),
+  z.object({ jenis: z.literal("lamar"), id: z.string() }),
+  z.object({ jenis: z.literal("surat"), id: z.string(), gaya: z.enum(["singkat", "formal", "terjemah"]) }),
+]);
 const daftarKata = z.array(z.string().max(200)).max(100);
 /** Isi formulir yang belum tentu lengkap. */
 const usulanSchema = z.object({
@@ -44,7 +50,7 @@ async function badan<S extends z.ZodType>(c: Context, skema: S): Promise<z.infer
   return hasil.data;
 }
 
-export function buatApp({ db, sumber, ai, mcp, lamar, gmail, akun, pembaruan }: { db: Db; sumber: Sumber; ai: Ai; mcp: Pick<Mcp, "atur" | "tampilkan">; lamar: Lamar; gmail: Gmail; akun: Pick<Akun, "status" | "masuk" | "berhenti" | "keluar" | "hapus" | "minta">; pembaruan: Pick<Pembaruan, "status" | "cek" | "pasang"> }) {
+export function buatApp({ db, sumber, ai, mcp, lamar, gmail, akun, pembaruan }: { db: Db; sumber: Sumber; ai: Ai; mcp: Pick<Mcp, "atur" | "tampilkan" | "pilihJalur" | "minta" | "batal">; lamar: Lamar; gmail: Gmail; akun: Pick<Akun, "status" | "masuk" | "berhenti" | "keluar" | "hapus" | "minta">; pembaruan: Pick<Pembaruan, "status" | "cek" | "pasang"> }) {
   const app = new Hono().basePath("/api/v1");
   const id = (c: Context) => c.req.param("id")!;
 
@@ -111,6 +117,9 @@ export function buatApp({ db, sumber, ai, mcp, lamar, gmail, akun, pembaruan }: 
   app.put("/ai/draf/:id", async (c) => (ai.ubahDraf(id(c), await badan(c, drafSchema)), c.body(null, 204)));
 
   app.put("/ai/sambungan", async (c) => c.json(mcp.atur((await badan(c, z.object({ aktif: z.boolean() }))).aktif)));
+  app.put("/ai/sambungan/jalur", async (c) => c.json(mcp.pilihJalur((await badan(c, z.object({ utama: z.boolean() }))).utama)));
+  app.post("/ai/sambungan/minta", async (c) => c.json(await mcp.minta(await badan(c, mintaSchema))));
+  app.delete("/ai/sambungan/minta", (c) => c.json(mcp.batal()));
   app.post("/ai/sambungan/berkas", (c) => (mcp.tampilkan(), c.body(null, 204)));
 
   app.post("/ai/susulan/:id", (c) => c.json(ai.susul(id(c)), 202));

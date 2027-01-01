@@ -1,14 +1,15 @@
-import type { StatusAi } from "@rolecub/core";
+import type { MintaClaude, StatusAi } from "@rolecub/core";
 import { api, Button } from "@rolecub/ui";
-import { Copy, Sparkles } from "lucide-react";
-import { toast } from "sonner";
+import { Sparkles } from "lucide-react";
 import { waktu } from "@/components";
 import { attempt } from "@/useLoad";
 
-export const MINTA_NILAI = "Nilai semua lowongan yang belum dinilai di Rolecub dengan CV-ku.";
-
-export const salinPerintah = (teks: string) =>
-  void navigator.clipboard.writeText(teks).then(() => toast.success("Perintah tersalin. Tempel di aplikasi Claude."), () => toast.error("Tidak bisa menyalin"));
+/** Membuka aplikasi Claude dengan perintah yang sudah terisi. */
+export const mintaClaude = (isi: MintaClaude, onUbah?: (ai: StatusAi) => void) =>
+  attempt(async () => {
+    const ai = await api<StatusAi>("/ai/sambungan/minta", isi);
+    onUbah?.(ai);
+  }, "Tekan Enter di Claude untuk mulai");
 
 const PasangManual = () => (
   <>
@@ -19,7 +20,7 @@ const PasangManual = () => (
 
 /** Memakai aplikasi Claude dengan langganan bulanannya, sebagai pengganti API key. */
 export function Sambungan({ ai, sibuk, jalankan }: { ai: StatusAi; sibuk: boolean; jalankan: (kerja: () => Promise<StatusAi>, pesan?: string) => Promise<boolean> }) {
-  const { aktif, terdaftar, terakhir } = ai.sambungan;
+  const { aktif, terdaftar, terakhir, utama } = ai.sambungan;
   return (
     <section aria-label="Aplikasi Claude" className="flex flex-col gap-3 rounded-xl bg-surface p-4">
       <div className="flex items-center gap-3">
@@ -35,11 +36,17 @@ export function Sambungan({ ai, sibuk, jalankan }: { ai: StatusAi; sibuk: boolea
       {aktif && (
         <ol className="list-decimal space-y-2.5 pl-5 text-[15px] leading-normal marker:text-muted">
           <li>{terdaftar ? <>Rolecub sudah didaftarkan di aplikasi Claude. Kalau Claude sedang terbuka, klik kanan ikonnya di dekat jam, pilih <strong className="font-semibold">Quit</strong>, lalu buka lagi.</> : <PasangManual />}</li>
-          <li>
-            Kirim perintah di Claude, misalnya: {MINTA_NILAI}
-            <Button variant="outline" className="mt-2 flex" onClick={() => salinPerintah(MINTA_NILAI)}><Copy /> Salin perintah</Button>
-          </li>
+          <li>Pakai tombol <strong className="font-semibold">Nilai</strong> di atas daftar atau <strong className="font-semibold">Siapkan lamaran</strong> di lowongannya. Claude terbuka dengan perintah yang sudah terisi, lalu kamu tekan Enter.</li>
         </ol>
+      )}
+      {aktif && ai.siap && (
+        <label className="flex flex-col gap-1.5 font-semibold">
+          Tombol AI memakai
+          <select className="h-10 rounded-lg border bg-white px-2 text-base font-medium lg:h-9 lg:text-sm" disabled={sibuk} value={utama ? "claude" : "api"} onChange={(e) => void jalankan(() => api<StatusAi>("/ai/sambungan/jalur", { utama: e.target.value === "claude" }, "PUT"))}>
+            <option value="claude">Aplikasi Claude, dari langganan</option>
+            <option value="api">API key, dari saldo API</option>
+          </select>
+        </label>
       )}
       {aktif && terdaftar && (
         <details>

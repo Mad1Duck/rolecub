@@ -61,6 +61,13 @@ export type Cv = {
   teks: string | null;
 };
 
+/** Paling banyak dinilai sekali klik lewat aplikasi Claude, supaya jatah langganannya tidak cepat habis. */
+export const MINTA_MAKS = 20;
+export const GAYA_SURAT = { singkat: "Lebih singkat", formal: "Lebih formal", terjemah: "Terjemahkan" } as const;
+export type GayaSurat = keyof typeof GAYA_SURAT;
+/** Tombol yang membuka aplikasi Claude dengan perintah siap kirim. */
+export type MintaClaude = { jenis: "nilai"; lowongan: string[] } | { jenis: "pilih" } | { jenis: "lamar"; id: string } | { jenis: "surat"; id: string; gaya: GayaSurat };
+
 /** Hanya di aplikasi desktop: CV dan API key tidak pernah sampai ke server. */
 export type StatusAi = {
   /** API key Claude terpasang. */
@@ -79,7 +86,17 @@ export type StatusAi = {
   /** Lowongan yang follow up-nya sedang ditulis. */
   menyusul: string[];
   /** Sambungan dengan aplikasi Claude (MCP). `terdaftar` = sudah ditulis di pengaturan aplikasi Claude. `berubah` naik tiap kali isinya menyimpan sesuatu, `draf` berisi lowongan yang drafnya ia tulis dan urutannya. */
-  sambungan: { aktif: boolean; terdaftar: boolean; terakhir: string | null; berubah: number; draf: Record<string, number> };
+  sambungan: {
+    aktif: boolean;
+    /** Tombol AI memakai aplikasi Claude, bukan API key. */
+    utama: boolean;
+    terdaftar: boolean;
+    terakhir: string | null;
+    berubah: number;
+    draf: Record<string, number>;
+    /** Penilaian yang sedang diminta lewat tombol. */
+    diminta: { jumlah: number; sisa: number } | null;
+  };
   gagal: { jenis: "nilai" | "draf" | "susulan" | "cv"; id: string; pesan: string }[];
 };
 

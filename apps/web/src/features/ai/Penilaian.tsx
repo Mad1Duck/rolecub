@@ -1,10 +1,10 @@
-import { biaya, DAFTAR_MODEL, type Kecocokan, type Lowongan, MODEL, NILAI_MAKS, type PilihanModel, SALDO_HABIS, type StatusAi, type Taksiran } from "@rolecub/core";
+import { biaya, DAFTAR_MODEL, type Kecocokan, type Lowongan, MINTA_MAKS, MODEL, NILAI_MAKS, type PilihanModel, SALDO_HABIS, type StatusAi, type Taksiran } from "@rolecub/core";
 import { useEffect, useState } from "react";
 import { Galat, IsiSaldo } from "@/components";
 import { Panel } from "@/components/Panel";
 import { api, Button, cn } from "@rolecub/ui";
-import { useKerja } from "@/useLoad";
-import { MINTA_NILAI, salinPerintah } from "./Sambungan";
+import { attempt, useKerja } from "@/useLoad";
+import { mintaClaude } from "./Sambungan";
 
 const warna = (skor: number) => (skor >= 80 ? "text-ok" : skor >= 50 ? "text-warn" : "text-muted");
 
@@ -103,8 +103,7 @@ export function BarisNilai({ ai, data, onUbah, onCv }: { ai: StatusAi; data: Low
   const gagal = ai.gagal.filter((g) => g.jenis === "nilai");
   if (ai.menilai.length && ai.membaca) return <Baris teks="Claude sedang membaca CV" />;
   if (ai.menilai.length) return <Baris teks={`Menilai kecocokan, sisa ${ai.menilai.length}`} />;
-  if (ai.cv && !ai.siap && ai.sambungan.aktif)
-    return belum.length ? <Baris teks={`${belum.length} belum dinilai. Minta aplikasi Claude menilainya.`} tombol="Salin perintah" onKlik={() => salinPerintah(MINTA_NILAI)} /> : null;
+  if (ai.cv && ai.sambungan.utama) return <NilaiLewatClaude ai={ai} data={data} belum={belum} onUbah={onUbah} />;
   if (!ai.cv || !ai.siap) return <Baris teks="Urutkan lowongan menurut CV" tombol={ai.cv ? "Pasang AI" : "Unggah CV"} onKlik={onCv} />;
   if (!belum.length) return null;
   return (
@@ -112,6 +111,38 @@ export function BarisNilai({ ai, data, onUbah, onCv }: { ai: StatusAi; data: Low
       <Baris teks={gagal.length ? `${gagal.length} gagal dinilai. ${gagal[0]!.pesan}` : `${belum.length} belum dinilai`} galat={gagal.length > 0} tombol={gagal.length ? "Coba lagi" : "Nilai"} onKlik={() => setBuka(true)} />
       {buka && <PanelNilai ai={ai} belum={belum} onUbah={onUbah} onTutup={() => setBuka(false)} />}
     </>
+  );
+}
+
+/** Tombol menilai lewat aplikasi Claude, atau kemajuannya selagi Claude bekerja. */
+function NilaiLewatClaude({ ai, data, belum, onUbah }: { ai: StatusAi; data: Lowongan[]; belum: Lowongan[]; onUbah: (ai: StatusAi) => void }) {
+  const { diminta } = ai.sambungan;
+  const minta = (isi: Lowongan[]) => () => void mintaClaude({ jenis: "nilai", lowongan: isi.slice(0, MINTA_MAKS).map((b) => b.id) }, onUbah);
+  const bintang = belum.filter((b) => b.lamaran?.tahap === "disimpan");
+  const bisaDipilih = data.filter((b) => b.kecocokan && !b.kecocokan.usang && (!b.lamaran || b.lamaran.tahap === "disimpan")).length >= 3;
+  if (!diminta && !belum.length && !bisaDipilih) return null;
+  const selesai = diminta && diminta.jumlah - diminta.sisa;
+  return (
+    <div className="mx-2 mt-3 flex flex-col gap-2.5 rounded-xl bg-surface p-4 lg:mt-4 lg:mr-3 lg:ml-0">
+      {diminta ? (
+        <>
+          <p role="status" className="text-muted">{selesai ? `Claude menilai, ${selesai} dari ${diminta.jumlah} selesai` : `Tekan Enter di Claude untuk menilai ${diminta.jumlah} lowongan`}</p>
+          <div role="progressbar" aria-label="Kemajuan penilaian" aria-valuemax={diminta.jumlah} aria-valuenow={selesai ?? 0} className="h-1.5 overflow-hidden rounded-full bg-accent-soft">
+            <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${((selesai ?? 0) / diminta.jumlah) * 100}%` }} />
+          </div>
+          <Button variant="outline" className="self-start" onClick={() => void attempt(async () => onUbah(await api<StatusAi>("/ai/sambungan/minta", undefined, "DELETE")))}>Sembunyikan</Button>
+        </>
+      ) : (
+        <>
+          <p role="status" className="text-muted">{belum.length ? `${ribuan(belum.length)} belum dinilai` : "Semua sudah dinilai"}</p>
+          <div className="flex flex-wrap gap-2">
+            {belum.length > 0 && <Button onClick={minta(belum)}>Nilai {belum.length > MINTA_MAKS ? `${MINTA_MAKS} terbaru` : belum.length}</Button>}
+            {bintang.length > 0 && <Button variant="outline" onClick={minta(bintang)}>Nilai {Math.min(bintang.length, MINTA_MAKS)} berbintang</Button>}
+            {bisaDipilih && <Button variant="outline" onClick={() => void mintaClaude({ jenis: "pilih" })}>Pilihkan 3 terbaik</Button>}
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 

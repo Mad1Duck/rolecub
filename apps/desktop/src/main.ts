@@ -9,6 +9,7 @@ import { Akun } from "./akun";
 import { buatApp } from "./app";
 import { bukaDb, type Db, setelan } from "./db";
 import { FormulirJendela } from "./formulir-jendela";
+import { Galat } from "./galat";
 import { Gmail, type Klien } from "./gmail/gmail";
 import { ClaudeDesktop, pilihPeluncur } from "./mcp/claude-desktop";
 import { Mcp } from "./mcp/mcp";
@@ -112,6 +113,10 @@ function bukaProfil(akun: Akun, pembaruan: Pembaruan, siapa: Pengguna | null, si
     },
     tampilkan: (berkas) => shell.showItemInFolder(berkas),
     claude,
+    async bukaTautan(alamat) {
+      if (!app.getApplicationNameForProtocol(alamat)) throw new Galat(409, "Aplikasi Claude belum terpasang di laptop ini. Unduh di claude.com/download.");
+      await shell.openExternal(alamat);
+    },
     formulir: { status: formulir.status, buka: async (id) => (await siapkanJendela(), formulir.buka(id)) },
   });
   return {

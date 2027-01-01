@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
-import type { Lowongan, Pertanyaan, StatusLamar } from "@rolecub/core";
+import type { GayaSurat, Lowongan, MintaClaude, Pertanyaan, StatusLamar } from "@rolecub/core";
 import type { z } from "zod";
 import type { Ai } from "../ai/ai";
 import { bacaFormulir } from "../ai/formulir";
@@ -18,6 +18,11 @@ import { teksPdf } from "./pdf";
 const MAKS = 1024 * 1024;
 /** Lebih pendek dari batas di jembatan.ts. */
 const TUNGGU_FORMULIR = 45_000;
+const GAYA: Record<GayaSurat, string> = {
+  singkat: "jadi lebih singkat, sekitar 100 kata",
+  formal: "jadi lebih formal",
+  terjemah: "ke bahasa Inggris, atau ke bahasa Indonesia kalau suratnya sudah berbahasa Inggris",
+};
 type Isi<N extends NamaAlat> = z.infer<(typeof SKEMA)[N]>;
 type Pilihan = {
   db: Db;
@@ -27,6 +32,8 @@ type Pilihan = {
   pasangan: () => string;
   tampilkan: (berkas: string) => void;
   claude: Pick<ClaudeDesktop, "daftarkan" | "hapus">;
+  /** Membuka tautan claude://. */
+  bukaTautan: (alamat: string) => Promise<void>;
   formulir: { status: () => StatusLamar; buka: (id: string) => Promise<void> };
 };
 
@@ -50,10 +57,41 @@ export class Mcp {
     else {
       this.tutup();
       if (setelan.baca(this.p.db, "mcp_otomatis")) this.p.claude.hapus();
-      this.p.ai.sambungan.terdaftar = false;
+      Object.assign(this.p.ai.sambungan, { terdaftar: false, diminta: [] });
     }
     setelan.tulis(this.p.db, "mcp_otomatis", this.p.ai.sambungan.terdaftar ? "ya" : null);
     return this.p.ai.kabari();
+  }
+
+  pilihJalur(utama: boolean) {
+    setelan.tulis(this.p.db, "mcp_utama", utama ? "ya" : null);
+    return this.p.ai.kabari();
+  }
+
+  /** Membuka percakapan baru di Claude dengan perintah yang sudah terisi; pengguna yang menekan Enter. */
+  async minta(isi: MintaClaude) {
+    if (!this.server) throw new Galat(409, "Nyalakan dulu sambungan dengan aplikasi Claude di panel CV");
+    if (!this.p.ai.cv()) throw new Galat(409, "Unggah CV dulu");
+    const lowongan = isi.jenis === "nilai" ? [...new Set(isi.lowongan)] : [];
+    for (const id of "id" in isi ? [isi.id] : lowongan) detail(this.p.db, id);
+    await this.p.bukaTautan(`claude://claude.ai/new?q=${encodeURIComponent(this.perintah(isi))}`);
+    if (lowongan.length) this.p.ai.sambungan.diminta = lowongan;
+    return this.p.ai.kabari();
+  }
+
+  batal() {
+    this.p.ai.sambungan.diminta = [];
+    return this.p.ai.kabari();
+  }
+
+  /** Judul dan nama perusahaan berasal dari luar, jadi tidak ikut ditulis sebagai perintah pengguna. */
+  private perintah(isi: MintaClaude): string {
+    if (isi.jenis === "nilai") return `Nilai ${isi.lowongan.length} lowongan yang kuminta di Rolecub dengan CV-ku, sampai habis. Simpan nilainya, lalu cukup ringkas hasilnya.`;
+    if (isi.jenis === "pilih") return "Dari lowongan yang sudah dinilai di Rolecub, mana 3 yang paling layak kulamar, dan kenapa?";
+    const ada = !!this.p.ai.draf(isi.id);
+    if (isi.jenis === "lamar") return `Siapkan draf lamaran untuk lowongan yang kupilih di Rolecub (id ${isi.id}), simpan, lalu buka formulirnya.${ada ? " Draf yang lama boleh diganti." : ""}`;
+    if (!ada) throw new Galat(409, "Belum ada surat lamarannya");
+    return `Ubah surat lamaran untuk lowongan yang kupilih di Rolecub (id ${isi.id}) ${GAYA[isi.gaya]}. Langsung simpan suratnya.`;
   }
 
   private daftarkan() {
@@ -150,8 +188,16 @@ export class Mcp {
 
     daftar_lowongan: ({ saringan, cari, jumlah }) => {
       const kata = cari.trim().toLowerCase();
-      const uji = (l: Lowongan) => saringan === "semua" || (saringan === "disimpan" ? l.lamaran?.tahap === "disimpan" : !l.kecocokan || l.kecocokan.usang);
-      const cocok = daftar(this.p.db).filter((l) => uji(l) && (!kata || `${l.judul} ${l.perusahaan} ${l.lokasi}`.toLowerCase().includes(kata)));
+      const diminta = new Set(this.p.ai.sisaDiminta());
+      const uji: Record<typeof saringan, (l: Lowongan) => boolean> = {
+        semua: () => true,
+        diminta: (l) => diminta.has(l.id),
+        disimpan: (l) => l.lamaran?.tahap === "disimpan",
+        belum_dinilai: (l) => !l.kecocokan || l.kecocokan.usang,
+        sudah_dinilai: (l) => !!l.kecocokan && !l.kecocokan.usang && (!l.lamaran || l.lamaran.tahap === "disimpan"),
+      };
+      const cocok = daftar(this.p.db).filter((l) => uji[saringan](l) && (!kata || `${l.judul} ${l.perusahaan} ${l.lokasi}`.toLowerCase().includes(kata)));
+      if (saringan === "sudah_dinilai") cocok.sort((a, b) => b.kecocokan!.skor - a.kecocokan!.skor);
       const baris = cocok.slice(0, jumlah).map((l) => JSON.stringify({ id: l.id, judul: l.judul, perusahaan: l.perusahaan, lokasi: l.lokasi, posting: l.posting, tahap: l.lamaran?.tahap, skor: l.kecocokan?.skor, skor_dari_cv_lama: l.kecocokan?.usang || undefined }));
       return `${cocok.length} lowongan, ditampilkan ${baris.length}.\n\n<lowongan>\n${baris.join("\n")}\n</lowongan>`;
     },
@@ -183,6 +229,11 @@ export class Mcp {
       const isi = this.p.ai.simpanDraf(versi_cv, id, { surat, jawaban }, this.formulir.get(id)!, ganti);
       const sisa = isi.filter((j) => !j.isi && (j.wajib || j.tanya)).map((j) => `- ${j.label}: ${j.tanya}`);
       return `Draf untuk ${l.judul} tersimpan, belum dikirim.${sisa.length ? `\n\nPerlu dijawab pengguna sendiri:\n${sisa.join("\n")}` : ""}`;
+    },
+
+    simpan_surat: ({ id, surat }) => {
+      this.p.ai.simpanSurat(id, surat);
+      return "Surat lamaran tersimpan.";
     },
 
     buka_formulir: async ({ id }) => {

@@ -33,7 +33,7 @@ export class Ai {
   private membaca?: Promise<{ teks: string }>;
   private klien?: Anthropic;
   private ditutup = false;
-  sambungan = { terdaftar: false, berubah: 0, draf: {} as Record<string, number> };
+  sambungan = { diminta: [] as string[], terdaftar: false, berubah: 0, draf: {} as Record<string, number> };
   private bekerja = new Set<Promise<void>>();
 
   constructor(private db: Db, private brankas: Brankas, private siarkan: (status: StatusAi) => void) {}
@@ -55,9 +55,27 @@ export class Ai {
       menilai: id("nilai"),
       menyusun: id("draf"),
       menyusul: id("susulan"),
-      sambungan: { aktif: !!setelan.baca(this.db, "mcp"), terakhir: setelan.baca(this.db, "mcp_terakhir"), ...this.sambungan },
+      sambungan: { ...this.sambungan, ...this.statusSambungan(!!kunci) },
       gagal: this.gagal,
     };
+  }
+
+  private statusSambungan(adaKunci: boolean) {
+    const aktif = !!setelan.baca(this.db, "mcp");
+    const { diminta } = this.sambungan;
+    return {
+      aktif,
+      utama: aktif && (!adaKunci || !!setelan.baca(this.db, "mcp_utama")),
+      terakhir: setelan.baca(this.db, "mcp_terakhir"),
+      diminta: diminta.length ? { jumlah: diminta.length, sisa: this.sisaDiminta().length } : null,
+    };
+  }
+
+  /** Yang diminta lewat tombol dan belum dinilai dengan CV sekarang. */
+  sisaDiminta() {
+    const sudah = this.db.prepare("SELECT 1 FROM kecocokan WHERE id=? AND versi=?");
+    const versi = this.cv()?.versi ?? "";
+    return this.sambungan.diminta.filter((id) => !sudah.get(id, versi));
   }
 
   private model(): PilihanModel {
@@ -345,7 +363,19 @@ export class Ai {
     if (asing.length) throw new Galat(404, `Tidak ada yang disimpan. Lowongan tidak ditemukan: ${asing.join(", ")}`);
     transaksi(this.db, () => daftar.forEach((n) => this.tulisNilai(n.id, versi, rapikanNilai(n))));
     this.gagal = this.gagal.filter((g) => g.jenis !== "nilai" || !daftar.some((n) => n.id === g.id));
+    if (!this.sisaDiminta().length) this.sambungan.diminta = [];
     this.sambungan.berubah++;
+  }
+
+  /** Hanya suratnya; jawaban formulir yang mungkin sudah disunting tidak disentuh. */
+  simpanSurat(id: string, surat: string) {
+    if (!this.db.prepare("UPDATE draf SET surat=? WHERE id=?").run(surat, id).changes) throw new Galat(404, "Belum ada draf untuk lowongan ini. Pakai simpan_draf.");
+    this.catatDraf(id);
+  }
+
+  private catatDraf(id: string) {
+    this.sambungan.berubah++;
+    this.sambungan.draf = { ...this.sambungan.draf, [id]: this.sambungan.berubah };
   }
 
   simpanDraf(versi: string, id: string, isi: z.infer<typeof drafSchema>, formulir: Pertanyaan[] | null, ganti: boolean) {
@@ -354,8 +384,7 @@ export class Ai {
     const h = rapikanDraf(isi, formulir);
     this.tulisDraf(id, versi, h, formulir);
     this.gagal = this.gagal.filter((g) => g.jenis !== "draf" || g.id !== id);
-    this.sambungan.berubah++;
-    this.sambungan.draf = { ...this.sambungan.draf, [id]: this.sambungan.berubah };
+    this.catatDraf(id);
     return h.jawaban;
   }
 

@@ -1,10 +1,11 @@
-import type { Draf } from "@rolecub/core";
-import { api, cn, isian } from "@rolecub/ui";
+import { type Draf, GAYA_SURAT, type GayaSurat } from "@rolecub/core";
+import { api, Button, cn, isian } from "@rolecub/ui";
 import { Copy } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Gagal } from "@/components";
 import { useLoad } from "@/useLoad";
+import { mintaClaude } from "./Sambungan";
 
 const JEDA_MS = 800;
 const kolom = cn(isian, "block field-sizing-content w-full resize-none py-2.5 leading-normal lg:text-[15px]");
@@ -22,7 +23,7 @@ function Salin({ teks, nama }: { teks: string; nama: string }) {
   );
 }
 
-function Isian({ id, draf }: { id: string; draf: Draf }) {
+function Isian({ id, draf, ubahSurat }: { id: string; draf: Draf; ubahSurat: boolean }) {
   const [nilai, setNilai] = useState({ surat: draf.surat, isi: draf.jawaban.map((j) => j.isi) });
   const [keadaan, setKeadaan] = useState("");
   const terbaru = useRef(nilai);
@@ -72,6 +73,14 @@ function Isian({ id, draf }: { id: string; draf: Draf }) {
           <Salin teks={nilai.surat} nama="surat lamaran" />
         </div>
         <textarea id={`surat-${id}`} className={kolom} maxLength={20_000} value={nilai.surat} onChange={(e) => setNilai((n) => ({ ...n, surat: e.target.value }))} />
+        {ubahSurat && nilai.surat.trim() && (
+          <div role="group" aria-label="Ubah surat dengan Claude" className="mt-2 flex flex-wrap gap-2">
+            {(Object.keys(GAYA_SURAT) as GayaSurat[]).map((gaya) => (
+              // suntingan terakhir disimpan dulu, supaya Claude mengubah surat yang terlihat
+              <Button key={gaya} variant="outline" onClick={() => void kirim().then(() => mintaClaude({ jenis: "surat", id, gaya }))}>{GAYA_SURAT[gaya]}</Button>
+            ))}
+          </div>
+        )}
       </div>
       {draf.jawaban.map((j, i) => {
         const teks = nilai.isi[i]!;
@@ -102,14 +111,14 @@ function Isian({ id, draf }: { id: string; draf: Draf }) {
   );
 }
 
-export function BahanLamaran({ id }: { id: string }) {
+export function BahanLamaran({ id, ubahSurat }: { id: string; ubahSurat: boolean }) {
   const { data, error, reload } = useLoad<{ draf: Draf | null }>(`/ai/draf/${id}`);
   if (error) return <Gagal pesan={error} onRetry={reload} />;
   if (!data?.draf) return null;
   return (
     <section aria-label="Bahan lamaran" className="rounded-xl border p-5">
       <h3 className="mb-3 text-[17px] font-bold">Bahan lamaran</h3>
-      <Isian id={id} draf={data.draf} />
+      <Isian id={id} draf={data.draf} ubahSurat={ubahSurat} />
     </section>
   );
 }

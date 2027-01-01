@@ -51,7 +51,8 @@ test("aplikasi Claude: membaca CV dan lowongan, lalu menyimpan nilai dan draf", 
   let lamar: any = null;
   const formulir = { status: () => lamar, buka: async (id: string) => void (lamar = { id, judul: "Kerja 0", perusahaan: "a", keadaan: "siap", terisi: 3, kosong: ["Gaji"], pesan: "" }) };
   const claude: string[] = [];
-  const buat = () => new Mcp({ db, ai, data, pasangan: () => "x", tampilkan: () => {}, claude: { daftarkan: () => (claude.push("daftar"), true), hapus: () => void claude.push("hapus") }, formulir });
+  const tautan: string[] = [];
+  const buat = () => new Mcp({ db, ai, data, pasangan: () => "x", tampilkan: () => {}, bukaTautan: async (a) => void tautan.push(new URL(a).searchParams.get("q")!), claude: { daftarkan: () => (claude.push("daftar"), true), hapus: () => void claude.push("hapus") }, formulir });
   let mcp = buat();
   beres.push(() => mcp.tutup());
 
@@ -66,7 +67,7 @@ test("aplikasi Claude: membaca CV dan lowongan, lalu menyimpan nilai dan draf", 
   // mati sampai dinyalakan, tetapi alatnya tetap dikenali
   assert.equal(fs.existsSync(path.join(data, BERKAS_JALUR)), false);
   const alat = (await klien.listTools()).tools;
-  assert.deepEqual(alat.map((a) => a.name), ["baca_cv", "simpan_isi_cv", "daftar_lowongan", "baca_lowongan", "simpan_nilai", "simpan_draf", "buka_formulir"]);
+  assert.deepEqual(alat.map((a) => a.name), ["baca_cv", "simpan_isi_cv", "daftar_lowongan", "baca_lowongan", "simpan_nilai", "simpan_draf", "simpan_surat", "buka_formulir"]);
   assert.match(klien.getInstructions()!, /dikirim sendiri oleh pengguna/);
   assert.match((await panggil("baca_cv")).teks, /belum terbuka/);
 
@@ -122,6 +123,30 @@ test("aplikasi Claude: membaca CV dan lowongan, lalu menyimpan nilai dan draf", 
   lamar = { ...lamar, keadaan: "terkirim" };
   assert.equal((await panggil("buka_formulir", { id: ID[1]! })).galat, false);
 
+  // tombol di Rolecub: perintahnya siap kirim, dan kemajuannya mengikuti nilai yang tersimpan
+  await assert.rejects(mcp.minta({ jenis: "nilai", lowongan: ["asing"] }), /tidak ditemukan/);
+  assert.deepEqual((await mcp.minta({ jenis: "nilai", lowongan: ID })).sambungan.diminta, { jumlah: 2, sisa: 1 });
+  assert.match(tautan.at(-1)!, /^Nilai 2 lowongan yang kuminta/);
+  assert.match((await panggil("daftar_lowongan", { saringan: "diminta" })).teks, new RegExp(`^1 lowongan[\\s\\S]*${ID[1]}`));
+  await panggil("simpan_nilai", { versi_cv, nilai: [nilai(ID[1]!, 95)] });
+  assert.equal(ai.status().sambungan.diminta, null);
+  const urut = (await panggil("daftar_lowongan", { saringan: "sudah_dinilai" })).teks;
+  assert.ok(urut.indexOf(ID[1]!) < urut.indexOf(ID[0]!));
+  await mcp.minta({ jenis: "lamar", id: ID[0]! });
+  assert.match(tautan.at(-1)!, /boleh diganti/);
+  assert.doesNotMatch(tautan.at(-1)!, /Kerja 0/);
+  await mcp.minta({ jenis: "surat", id: ID[0]!, gaya: "singkat" });
+  assert.match(tautan.at(-1)!, /lebih singkat/);
+  await assert.rejects(mcp.minta({ jenis: "surat", id: ID[1]!, gaya: "formal" }), /Belum ada surat/);
+  assert.equal((await panggil("simpan_surat", { id: ID[0]!, surat: "Pendek" })).galat, false);
+  assert.deepEqual([ai.draf(ID[0]!)!.surat, ai.draf(ID[0]!)!.jawaban[0]!.isi], ["Pendek", "Ya"]);
+  assert.equal((await panggil("simpan_surat", { id: ID[1]!, surat: "x" })).galat, true);
+  // jalurnya: tanpa API key selalu lewat Claude; dengan API key menurut pilihan pengguna
+  assert.equal(ai.status().sambungan.utama, true);
+  db.prepare("INSERT INTO setelan VALUES('kunci_claude_samaran','x')").run();
+  assert.equal(ai.status().sambungan.utama, false);
+  assert.equal(mcp.pilihJalur(true).sambungan.utama, true);
+
   // isian salah dan alat asing
   assert.equal((await panggil("daftar_lowongan", { jumlah: 999 })).galat, true);
   assert.match((await panggil("toString")).teks, /tidak ada/);
@@ -146,6 +171,7 @@ test("aplikasi Claude: membaca CV dan lowongan, lalu menyimpan nilai dan draf", 
   assert.deepEqual(claude, ["daftar", "daftar"]);
   const mati = mcp.atur(false).sambungan;
   assert.deepEqual([mati.aktif, mati.terdaftar, claude.at(-1)], [false, false, "hapus"]);
+  await assert.rejects(mcp.minta({ jenis: "pilih" }), /Nyalakan dulu/);
   assert.equal(fs.existsSync(path.join(data, BERKAS_JALUR)), false);
   assert.match((await panggil("baca_cv")).teks, /belum terbuka/);
   mcp = buat();
