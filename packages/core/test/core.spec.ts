@@ -5,6 +5,7 @@ test("tanggal lamar diisi sekali dan dikosongkan bila kembali ke disimpan", () =
   expect(tanggalLamar("dilamar", null, "2026-12-30")).toBe("2026-12-30");
   expect(tanggalLamar("interview", "2026-12-01", "2026-12-30")).toBe("2026-12-01");
   expect(tanggalLamar("disimpan", "2026-12-01", "2026-12-30")).toBeNull();
+  expect(tanggalLamar("dilewati", null, "2026-12-30")).toBeNull();
 });
 
 test("hari memakai WIB, umur, dan link", () => {

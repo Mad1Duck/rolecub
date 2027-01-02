@@ -1,4 +1,4 @@
-import { bursaDari, type DetailLowongan, type Lowongan, NAMA_TAHAP, namaSistem, type StatusAi, type StatusGmail, TAHAP, type Tahap } from "@rolecub/core";
+import { bursaDari, type DetailLowongan, type Lowongan, NAMA_TAHAP, namaSistem, type StatusAi, type StatusGmail, TAHAP, type Tahap, terkirim } from "@rolecub/core";
 import { api, Button, cn, isian } from "@rolecub/ui";
 import { ExternalLink, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -85,9 +85,9 @@ function useDraf(id: string, ai: StatusAi | undefined, onAi: (ai: StatusAi) => v
   return { menyusun, susun, gagal: ai?.gagal.find((g) => g.jenis === "draf" && g.id === id)?.pesan };
 }
 
-type Masukan = { baris: Lowongan; simpan: Simpan; ai?: StatusAi; onAi: (ai: StatusAi) => void; onCv: () => void; gmail?: StatusGmail; onGmail: (gmail: StatusGmail) => void; onEmail: () => void; onTutup?: () => void };
+type Masukan = { baris: Lowongan; simpan: Simpan; onSisihkan: (baris: Lowongan) => void; ai?: StatusAi; onAi: (ai: StatusAi) => void; onCv: () => void; gmail?: StatusGmail; onGmail: (gmail: StatusGmail) => void; onEmail: () => void; onTutup?: () => void };
 
-export function Detail({ baris, simpan, ai, onAi, onCv, gmail, onGmail, onEmail, onTutup }: Masukan) {
+export function Detail({ baris, simpan, onSisihkan, ai, onAi, onCv, gmail, onGmail, onEmail, onTutup }: Masukan) {
   const draf = useDraf(baris.id, ai, onAi, onCv);
   const { data, error, reload } = useLoad<DetailLowongan>(`/lowongan/${baris.id}`);
   const { lamaran } = baris;
@@ -104,7 +104,7 @@ export function Detail({ baris, simpan, ai, onAi, onCv, gmail, onGmail, onEmail,
 
   const ubahTahap = (tahap: Tahap | "") => {
     if (tahap) void simpan(baris.id, { tahap, catatan: lamaran?.catatan ?? "" });
-    else if ((lamaran?.tahap === "disimpan" && !lamaran.catatan) || confirm("Berhenti melacak lowongan ini? Tahap dan catatannya terhapus.")) void simpan(baris.id, null);
+    else if ((!terkirim(lamaran?.tahap) && !lamaran?.catatan) || confirm("Berhenti melacak lowongan ini? Tahap dan catatannya terhapus.")) void simpan(baris.id, null);
   };
 
   return (
@@ -139,12 +139,15 @@ export function Detail({ baris, simpan, ai, onAi, onCv, gmail, onGmail, onEmail,
         )}
         <select aria-label="Tahap lamaran" className={cn(isian, "h-10 lg:h-9")} value={lamaran?.tahap ?? ""} onChange={(e) => ubahTahap(e.target.value as Tahap | "")}>
           <option value="">Belum disimpan</option>
-          {TAHAP.map((t) => (
+          {TAHAP.filter((t) => t !== "dilewati" || lamaran?.tahap === t).map((t) => (
             <option key={t} value={t}>
               {NAMA_TAHAP[t]}
             </option>
           ))}
         </select>
+        {!terkirim(lamaran?.tahap) && (
+          <Button variant="outline" onClick={() => onSisihkan(baris)}>{lamaran?.tahap === "dilewati" ? "Kembalikan" : "Tidak tertarik"}</Button>
+        )}
         {lamaran?.dilamarPada && <span className="text-muted">sejak {tanggal(lamaran.dilamarPada)}</span>}
       </div>
 
@@ -170,7 +173,7 @@ export function Detail({ baris, simpan, ai, onAi, onCv, gmail, onGmail, onEmail,
       {/* dilepas selagi disusun ulang: suntingan terakhir tersimpan dulu, lalu yang baru dimuat */}
       {desktop && !draf.menyusun && <BahanLamaran key={ai?.sambungan.draf[baris.id]} id={baris.id} ubahSurat={!!ai?.sambungan.aktif} />}
 
-      {gmail && lamaran && lamaran.tahap !== "disimpan" && <EmailLamaran baris={baris} simpan={simpan} gmail={gmail} onGmail={onGmail} onBuka={onEmail} ai={ai} onAi={onAi} onCv={onCv} />}
+      {gmail && terkirim(lamaran?.tahap) && <EmailLamaran baris={baris} simpan={simpan} gmail={gmail} onGmail={onGmail} onBuka={onEmail} ai={ai} onAi={onAi} onCv={onCv} />}
 
       <Catatan baris={baris} simpan={simpan} />
 

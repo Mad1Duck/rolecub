@@ -29,7 +29,8 @@ export class LowonganService {
     const hari = hariIni();
     const tampil = baris
       .map(({ buka, ...b }) => ({ ...b, lamaran: b.lamaran as Lamaran | null, kecocokan: null, hasil: kriteria && buka ? saringSemua({ ...b, remote: true }, kriteria, hari) : [] }))
-      .filter((b) => b.lamaran || b.hasil.length);
+      // yang disisihkan hanya perlu diingat selama masih lolos saringan
+      .filter((b) => (b.lamaran && b.lamaran.tahap !== "dilewati") || b.hasil.length);
     return tanpaKembar(tampil);
   }
 

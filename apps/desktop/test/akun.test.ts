@@ -234,7 +234,8 @@ test("sinkron: pengambilan yang selesai di server langsung ditarik, yang masih b
   const siaran: any[] = [];
   let kini = 1e12;
   let tersambung = true;
-  const k = new Sinkron(db, minta, (x) => siaran.push(x), () => kini, () => tersambung, 0);
+  const sesudah: string[] = [];
+  const k = new Sinkron(db, minta, (x) => siaran.push(x), () => kini, () => tersambung, 0, (karena) => sesudah.push(karena));
   const server = { berjalan: true, kemajuan: "300 dari 1400", tersimpan: 1, gagal: null, cobaLagi: null, berikutnya: null, selesai: null };
   const selesai = { ...server, berjalan: false, selesai: "2026-12-31T00:00:00.000Z" };
   const jeda = () => new Promise((r) => setTimeout(r, 30));
@@ -258,6 +259,8 @@ test("sinkron: pengambilan yang selesai di server langsung ditarik, yang masih b
   k.periksa();
   assert.equal(k.status().berjalan, true);
   await tenang(k);
+  await k.simpanKriteria(KRITERIA);
+  assert.deepEqual(sesudah, ["pengambilan", "kriteria"], "menyamakan ulang tanpa pengambilan baru tidak dikabarkan");
   k.tutup();
 });
 

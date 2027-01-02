@@ -9,6 +9,6 @@ import "@rolecub/ui/theme.css";
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     {desktop ? <App /> : <Gerbang>{(akun) => <App akun={akun} />}</Gerbang>}
-    <Toaster position="top-center" />
+    <Toaster position="top-center" style={{ fontFamily: "inherit" }} />
   </StrictMode>,
 );

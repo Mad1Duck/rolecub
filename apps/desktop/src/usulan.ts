@@ -4,7 +4,7 @@ import { bedaKriteria, hariIni, type Kriteria, saringSemua, type UsulanKriteria 
 import { kriteriaSchema } from "@rolecub/core/kriteria";
 import { type Db, setelan } from "./db";
 import { Galat } from "./galat";
-import { daftar } from "./lowongan";
+import { daftarAktif } from "./lowongan";
 import { bacaKriteria } from "./radar/kriteria";
 
 const KUNCI = "usulan_kriteria";
@@ -51,7 +51,7 @@ export function titipUsulan(db: Db, versi: string, mentah: Kriteria, alasan: str
 
   const hari = hariIni();
   // yang dilacak tetap tampil apa pun kriterianya
-  const hilang = daftar(db).filter((l) => {
+  const hilang = daftarAktif(db).filter((l) => {
     if (l.lamaran) return false;
     const calon = { perusahaan: l.perusahaan, judul: l.judul, lokasi: l.lokasi, remote: true, bentuk: l.bentuk, posting: l.posting };
     return saringSemua(calon, sekarang, hari).length > 0 && !saringSemua(calon, kriteria, hari).length;

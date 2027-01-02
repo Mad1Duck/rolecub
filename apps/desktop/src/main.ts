@@ -1,9 +1,9 @@
 /** Proses utama Electron. Halamannya memanggil app.ts lewat app://rolecub, jadi tidak ada port yang dibuka. */
 import fs from "node:fs";
 import path from "node:path";
-import { app, BrowserWindow, dialog, Menu, powerMonitor, protocol, safeStorage, session, shell, Tray, utilityProcess } from "electron";
+import { app, BrowserWindow, dialog, Menu, Notification, powerMonitor, protocol, safeStorage, session, shell, Tray, utilityProcess } from "electron";
 import { autoUpdater } from "electron-updater";
-import type { Pengguna } from "@rolecub/core";
+import type { Lowongan, Pengguna } from "@rolecub/core";
 import { Ai, type Brankas } from "./ai/ai";
 import { Akun } from "./akun";
 import { buatApp } from "./app";
@@ -11,13 +11,14 @@ import { bukaDb, type Db, setelan } from "./db";
 import { FormulirJendela } from "./formulir-jendela";
 import { Galat } from "./galat";
 import { Gmail, type Klien } from "./gmail/gmail";
+import { ambilBaru, isiKabar, notifikasi } from "./kabar-baru";
 import { ClaudeDesktop, pilihPeluncur } from "./mcp/claude-desktop";
 import { Mcp } from "./mcp/mcp";
 import { ambilPenanda, Pembaruan } from "./pembaruan";
 import { pindahkanToml } from "./radar/kriteria";
 import type { PesanRadar } from "./radar/proses";
 import { dengarServer, type Langsung } from "./langsung";
-import { type Jalankan, Radar, type Sumber } from "./radar/radar";
+import { type Jalankan, Radar, type Sesudah, type Sumber } from "./radar/radar";
 import { bawaData, Sinkron } from "./sinkron";
 
 /** Alamat server akun, ditetapkan saat aplikasi dibangun (scripts/build.mjs). Kosong = tanpa akun. */
@@ -72,7 +73,7 @@ function tutupDb(db: Db) {
 }
 
 /** Data dan pekerjaan milik satu akun, atau milik laptop ini kalau tanpa akun. */
-function bukaProfil(akun: Akun, pembaruan: Pembaruan, siapa: Pengguna | null, siapkanJendela: () => Promise<void>) {
+function bukaProfil(akun: Akun, pembaruan: Pembaruan, siapa: Pengguna | null, siapkanJendela: () => Promise<void>, beriTahu: (isi: { title: string; body: string }) => void) {
   const pusat = app.getPath("userData");
   const folder = siapa ? folderAkun(siapa) : pusat;
   const berkas = path.join(folder, "rolecub.db");
@@ -91,13 +92,24 @@ function bukaProfil(akun: Akun, pembaruan: Pembaruan, siapa: Pengguna | null, si
 
   let aktif = true;
   const siarkan = (saluran: string) => (data: unknown) => void (aktif && jendela?.webContents.send("siaran", saluran, data));
+  const sesudah: Sesudah = (karena) => {
+    let baru: Lowongan[] = [];
+    try {
+      baru = ambilBaru(db);
+    } catch (error) {
+      // daftarnya sendiri sudah tersimpan; jangan sampai pengambilannya dianggap gagal
+      console.error("Lowongan baru tidak bisa dihitung:", error);
+    }
+    // yang sedang melihat Rolecub sudah melihat daftarnya berganti
+    if (karena === "pengambilan" && baru.length && notifikasi.nyala(db) && !jendela?.isFocused()) beriTahu(isiKabar(baru));
+  };
   let langsung: Langsung | undefined;
   let sumber: Sumber;
   if (siapa) {
-    const sinkron = new Sinkron(db, akun.minta, siarkan("/radar"), Date.now, () => !!langsung?.tersambung());
+    const sinkron = new Sinkron(db, akun.minta, siarkan("/radar"), Date.now, () => !!langsung?.tersambung(), undefined, sesudah);
     langsung = dengarServer(SERVER, () => akun.minta("GET", "/radar"), (status) => sinkron.dariServer(status));
     sumber = sinkron;
-  } else sumber = new Radar(db, ambil(folder), siarkan("/radar"));
+  } else sumber = new Radar(db, ambil(folder), siarkan("/radar"), undefined, sesudah);
   const ai = new Ai(db, brankas, siarkan("/ai"));
   const gmail = new Gmail({ klien: GOOGLE, db, brankas, bukaBrowser: (alamat) => shell.openExternal(alamat), siarkan: siarkan("/gmail") });
   const formulir = new FormulirJendela(db, ai, path.join(pusat, "cv-sementara"), () => jendela, siarkan("/lamar"));
@@ -168,7 +180,8 @@ function mulai() {
       // masuk lagi ke akun yang sama: datanya tidak perlu dibuka ulang
       if (siapa?.id !== profil.siapa?.id) {
         profil.tutup();
-        profil = bukaProfil(akun, pembaruan, siapa, siapkanJendela);
+        profil = bukaProfil(akun, pembaruan, siapa, siapkanJendela, beriTahu);
+        susunMenu();
         // sesudah jawaban ke halaman yang lama terkirim
         setTimeout(() => jendela?.webContents.reload(), 100);
       }
@@ -183,7 +196,7 @@ function mulai() {
       fs.promises.rm(folderAkun(siapa), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch((error) => console.error("Folder akun belum terhapus:", error));
     },
   });
-  let profil = bukaProfil(akun, pembaruan, akun.akun(), siapkanJendela);
+  let profil = bukaProfil(akun, pembaruan, akun.akun(), siapkanJendela, beriTahu);
 
   protocol.handle("app", (request) => {
     const { host, pathname } = new URL(request.url);
@@ -200,6 +213,15 @@ function mulai() {
       jendela.focus();
     }
   };
+
+  // disimpan: notifikasi yang dibuang dari memori tidak bisa diklik lagi
+  let kabar: Notification | undefined;
+  function beriTahu(isi: { title: string; body: string }) {
+    if (!Notification.isSupported()) return;
+    kabar = new Notification({ ...isi, icon: IKON });
+    kabar.on("click", tampilkan);
+    kabar.show();
+  }
 
   /** Halaman yang baru dimuat menutup formulir, jadi ditunggu sampai selesai. */
   async function siapkanJendela() {
@@ -241,6 +263,7 @@ function mulai() {
       Menu.buildFromTemplate([
         { label: "Buka Rolecub", click: tampilkan },
         { label: "Nyalakan saat masuk Windows", type: "checkbox", checked: app.getLoginItemSettings({ args: ["--tersembunyi"] }).openAtLogin, enabled: app.isPackaged, click: ({ checked }) => app.setLoginItemSettings({ openAtLogin: checked, args: ["--tersembunyi"] }) },
+        { label: "Beri tahu lowongan baru", type: "checkbox", checked: notifikasi.nyala(profil.db), click: ({ checked }) => notifikasi.atur(profil.db, checked) },
         { type: "separator" },
         { label: "Keluar", click: () => app.quit() },
       ]),
@@ -271,6 +294,8 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("window-all-closed", () => {});
   if (process.platform !== "darwin") Menu.setApplicationMenu(null);
+  // sama dengan appId di package.json; tanpa ini Windows tidak menampilkan notifikasinya
+  app.setAppUserModelId(app.isPackaged ? "app.rolecub.desktop" : process.execPath);
   app.whenReady().then(mulai).catch((error: Error) => {
     dialog.showErrorBox("Rolecub tidak bisa dibuka", error.message);
     keluar = true;

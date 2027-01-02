@@ -7,7 +7,7 @@ import { GalatServer, type Minta } from "./akun";
 import { bukaDb, type Db, setelan, transaksi } from "./db";
 import { Galat } from "./galat";
 import { bacaKriteria, tulisKriteria } from "./radar/kriteria";
-import type { Sumber } from "./radar/radar";
+import type { Sesudah, Sumber } from "./radar/radar";
 
 const JEDA = 30 * 60_000;
 /** Selama tersambung, server memberi tahu kalau ada lowongan baru. Sisanya hanya perubahan dari browser. */
@@ -29,7 +29,7 @@ export class Sinkron implements Sumber {
   /** Lowongannya tidak dikenal server, jadi lamarannya hanya ada di laptop ini. Dicoba lagi sesudah aplikasi dibuka ulang. */
   private tertahan = new Set<string>();
 
-  constructor(private db: Db, private minta: Minta, private siarkan: (status: StatusRadar) => void, private kini = Date.now, private tersambung = () => false, private sebar = SEBAR) {}
+  constructor(private db: Db, private minta: Minta, private siarkan: (status: StatusRadar) => void, private kini = Date.now, private tersambung = () => false, private sebar = SEBAR, private sesudah: Sesudah = () => {}) {}
 
   status = (): StatusRadar => ({
     sinkron: true,
@@ -80,6 +80,7 @@ export class Sinkron implements Sumber {
     setelan.tulis(this.db, KIRIM_KRITERIA, null);
     tulisKriteria(this.db, kriteria);
     await this.jalankan(true);
+    if (!this.ditutup) this.sesudah("kriteria");
   }
 
   tutup() {
@@ -146,6 +147,7 @@ export class Sinkron implements Sumber {
     for (let i = 0; i < perlu.length; i += SEKALI) for (const b of await this.minta<IsiLowongan[]>("POST", "/lowongan/isi", { id: perlu.slice(i, i + SEKALI).map((x) => x.id) })) isi.set(b.id, b.isi);
     if (this.ditutup) return;
 
+    const pengambilanBaru = !!server.selesai && server.selesai !== setelan.baca(this.db, "sinkron_selesai");
     transaksi(this.db, () => {
       tulisKriteria(this.db, kriteria);
       const masuk = this.db.prepare(`INSERT INTO lowongan(id,link,sistem,papan,judul,lokasi,remote,bentuk,posting,tenggat,isi,pertama,terakhir) VALUES(?1,?2,?3,?4,?5,?6,1,?7,?8,?9,coalesce(?10,''),?11,?12)
@@ -165,6 +167,7 @@ export class Sinkron implements Sumber {
     });
     this.server = server;
     this.tersimpan++;
+    if (pengambilanBaru) this.sesudah("pengambilan");
   }
 }
 

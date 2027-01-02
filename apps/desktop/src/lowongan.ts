@@ -17,9 +17,12 @@ const bentuk = (b: any): Lowongan => ({
   kabar: b.tahap && b.diperiksa ? { terakhir: b.kabar, diperiksa: b.diperiksa, usul: b.usul } : null,
 });
 
-/** Hasil saringan terakhir ditambah yang sedang dilacak, terbaru dulu. */
+/** Hasil saringan terakhir ditambah yang sedang dilacak, terbaru dulu. Yang disisihkan ikut selama masih lolos saringan. */
 export const daftar = (db: Db): Lowongan[] =>
-  tanpaKembar(db.prepare(`${PILIH} WHERE l.id IN (SELECT id FROM hasil UNION SELECT id FROM lamaran) ORDER BY l.posting DESC, l.papan, l.id`).all().map(bentuk));
+  tanpaKembar(db.prepare(`${PILIH} WHERE l.id IN (SELECT id FROM hasil UNION SELECT id FROM lamaran WHERE tahap<>'dilewati') ORDER BY l.posting DESC, l.papan, l.id`).all().map(bentuk));
+
+/** Tanpa yang disisihkan pengguna. */
+export const daftarAktif = (db: Db) => daftar(db).filter((l) => l.lamaran?.tahap !== "dilewati");
 
 export function detail(db: Db, id: string): DetailLowongan {
   const b = db.prepare(`${PILIH} WHERE l.id=?`).get(id) as any;

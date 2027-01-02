@@ -9,6 +9,8 @@ export function Status({ baris }: { baris: Lowongan }) {
   return <span className={cn(lencana, status === "cocok" ? "bg-ok-soft text-ok" : status === "cek" ? "bg-warn-soft text-warn" : "bg-surface text-muted")}>{status ? NAMA_STATUS[status] : "Tidak di hasil terakhir"}</span>;
 }
 
+export const Baru = () => <span className={cn(lencana, "bg-accent-soft text-accent")}>Baru</span>;
+
 export const Tahap = ({ baris }: { baris: Lowongan }) => baris.lamaran && <span className={cn(lencana, "bg-accent text-white")}>{NAMA_TAHAP[baris.lamaran.tahap]}</span>;
 
 /** Yang perlu ditindaklanjuti menurut Gmail. */

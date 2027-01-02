@@ -253,8 +253,8 @@ export class Gmail {
 
   private async jalankan() {
     const { db } = this.alat;
-    db.exec("DELETE FROM email WHERE lowongan NOT IN (SELECT id FROM lamaran WHERE tahap<>'disimpan')");
-    const lamaran = db.prepare("SELECT l.id, l.papan, l.judul, m.dilamar_pada, k.kata FROM lamaran m JOIN lowongan l ON l.id=m.id LEFT JOIN kata_email k ON k.lowongan=l.id WHERE m.tahap<>'disimpan'").all() as Lacak[];
+    db.exec("DELETE FROM email WHERE lowongan NOT IN (SELECT id FROM lamaran WHERE tahap NOT IN ('disimpan','dilewati'))");
+    const lamaran = db.prepare("SELECT l.id, l.papan, l.judul, m.dilamar_pada, k.kata FROM lamaran m JOIN lowongan l ON l.id=m.id LEFT JOIN kata_email k ON k.lowongan=l.id WHERE m.tahap NOT IN ('disimpan','dilewati')").all() as Lacak[];
     // dua lamaran di satu perusahaan memakai pesan yang sama
     const surat = new Map<string, Surat>();
     for (const l of lamaran) {

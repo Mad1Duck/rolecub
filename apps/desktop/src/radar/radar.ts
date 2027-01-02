@@ -15,6 +15,9 @@ export const jadwalTerakhir = (kini: number) => Math.floor((kini + 1 * JAM) / HA
 /** Menjalankan satu pengambilan; mengembalikan cara menghentikannya. */
 export type Jalankan = (hari: string, terima: (pesan: PesanRadar) => void) => () => void;
 
+/** Dipanggil sesudah daftarnya berganti: karena pengambilan selesai, atau karena kriterianya diubah pengguna. */
+export type Sesudah = (karena: "pengambilan" | "kriteria") => void;
+
 /** Dari mana lowongan datang: diambil sendiri (Radar) atau dari server akun (Sinkron). */
 export interface Sumber {
   status(): StatusRadar;
@@ -34,7 +37,7 @@ export class Radar implements Sumber {
   private rincian?: RincianRadar;
   private hentikan?: () => void;
 
-  constructor(private db: Db, private jalankan: Jalankan, private siarkan: (status: StatusRadar) => void, private kini = Date.now) {}
+  constructor(private db: Db, private jalankan: Jalankan, private siarkan: (status: StatusRadar) => void, private kini = Date.now, private sesudah: Sesudah = () => {}) {}
 
   private baca = (kunci: string) => setelan.baca(this.db, `radar_${kunci}`);
   private tulis = (kunci: string, nilai: string | null) => setelan.tulis(this.db, `radar_${kunci}`, nilai);
@@ -113,10 +116,12 @@ export class Radar implements Sumber {
       }
     }
     this.siarkan(this.status());
+    if ("selesai" in pesan) this.sesudah("pengambilan");
   }
 
   async simpanKriteria(kriteria: Kriteria) {
     terapkanKriteria(this.db, kriteria, hariIni(new Date(this.kini())));
+    this.sesudah("kriteria");
     this.periksa();
   }
 

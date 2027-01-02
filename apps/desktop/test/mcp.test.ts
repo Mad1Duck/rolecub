@@ -9,6 +9,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { hariIni } from "@rolecub/core";
 import { build } from "esbuild";
 import { Ai } from "../src/ai/ai";
+import { hapusLamaran, simpanLamaran } from "../src/lowongan";
 import { bukaDb, kode } from "../src/db";
 import { buatApp } from "../src/app";
 import { bacaKriteria, terapkanKriteria } from "../src/radar/kriteria";
@@ -96,6 +97,12 @@ test("aplikasi Claude: membaca CV dan lowongan, lalu menyimpan nilai dan draf", 
   assert.match((await panggil("daftar_lowongan")).teks, /^2 lowongan/);
   assert.match((await panggil("daftar_lowongan", { saringan: "disimpan" })).teks, /^0 lowongan/);
   assert.match((await panggil("daftar_lowongan", { cari: "kerja 1" })).teks, /^1 lowongan/);
+
+  // yang disisihkan pengguna tidak ditawarkan, dan Claude tidak bisa menyisihkan
+  simpanLamaran(db, ID[1]!, { tahap: "dilewati", catatan: "" });
+  assert.match((await panggil("daftar_lowongan", { saringan: "semua" })).teks, /^1 lowongan/);
+  assert.equal((await panggil("atur_tahap", { perubahan: [{ id: ID[0], tahap: "dilewati" }] })).galat, true);
+  hapusLamaran(db, ID[1]!);
 
   const nilai = (id: string, skor = 81.6) => ({ id, skor, ringkas: "Cocok.", kuat: ["a"], kurang: [] });
   const campur = await panggil("simpan_nilai", { versi_cv, nilai: [nilai(ID[0]!), nilai("asing")] });

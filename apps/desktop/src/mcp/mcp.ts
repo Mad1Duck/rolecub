@@ -10,7 +10,7 @@ import type { Ai } from "../ai/ai";
 import { bacaFormulir } from "../ai/formulir";
 import { type Db, setelan } from "../db";
 import { Galat } from "../galat";
-import { daftar, detail, simpanLamaran } from "../lowongan";
+import { daftar, daftarAktif, detail, simpanLamaran } from "../lowongan";
 import { bacaKriteria } from "../radar/kriteria";
 import type { Sumber } from "../radar/radar";
 import { SKOR_LAYAK, titipUsulan, versiKriteria } from "../usulan";
@@ -223,7 +223,7 @@ export class Mcp {
         belum_dinilai: (l) => !l.kecocokan || l.kecocokan.usang,
         sudah_dinilai: (l) => !!l.kecocokan && !l.kecocokan.usang && (!l.lamaran || l.lamaran.tahap === "disimpan"),
       };
-      const cocok = daftar(this.p.db).filter((l) => uji[saringan](l) && (!kata || `${l.judul} ${l.perusahaan} ${l.lokasi}`.toLowerCase().includes(kata)));
+      const cocok = daftarAktif(this.p.db).filter((l) => uji[saringan](l) && (!kata || `${l.judul} ${l.perusahaan} ${l.lokasi}`.toLowerCase().includes(kata)));
       if (saringan === "sudah_dinilai") cocok.sort((a, b) => b.kecocokan!.skor - a.kecocokan!.skor);
       const baris = cocok.slice(0, jumlah).map((l) => JSON.stringify({ id: l.id, judul: l.judul, perusahaan: l.perusahaan, lokasi: l.lokasi, posting: l.posting, tahap: l.lamaran?.tahap, skor: l.kecocokan?.skor, skor_dari_cv_lama: l.kecocokan?.usang || undefined }));
       return `${cocok.length} lowongan, ditampilkan ${baris.length}.\n\n<lowongan>\n${baris.join("\n")}\n</lowongan>`;
@@ -288,7 +288,7 @@ export class Mcp {
       const batas = Date.now() + TUNGGU;
       while (this.server && sumber.status().berjalan && Date.now() < batas) await new Promise((r) => setTimeout(r, 200));
       const { berjalan, gagal } = sumber.status();
-      const belum = this.server ? daftar(db).filter((l) => !l.kecocokan || l.kecocokan.usang).length : 0;
+      const belum = this.server ? daftarAktif(db).filter((l) => !l.kecocokan || l.kecocokan.usang).length : 0;
       return `${berjalan ? "Pengambilan masih berjalan di Rolecub; lanjutkan dengan yang sudah ada." : gagal ? `Belum bisa diperbarui: ${gagal} Lanjutkan dengan yang sudah ada.` : "Daftar lowongan sudah diperbarui."} ${belum} belum dinilai.`;
     },
 
@@ -311,14 +311,15 @@ export class Mcp {
       const { db } = this.p;
       const kriteria = bacaKriteria(db);
       if (!kriteria) throw new Galat(404, "Kriterianya belum diisi. Minta pengguna mengisinya di Rolecub.");
-      const semua = daftar(db);
+      const semua = daftarAktif(db);
+      const dilewati = daftar(db).filter((l) => l.lamaran?.tahap === "dilewati");
       const dinilai = semua.filter((l) => l.kecocokan && !l.kecocokan.usang).sort((a, b) => b.kecocokan!.skor - a.kecocokan!.skor);
       const belum = semua.filter((l) => !l.kecocokan || l.kecocokan.usang);
       const baris = (isi: Lowongan[]) =>
         isi.map((l) => JSON.stringify({ judul: l.judul, perusahaan: l.perusahaan, lokasi: l.lokasi, pencarian: l.hasil.map((h) => h.pencarian), skor: l.kecocokan && !l.kecocokan.usang ? l.kecocokan.skor : undefined, alasan_skor: l.kecocokan && !l.kecocokan.usang ? l.kecocokan.ringkas : undefined, tahap: l.lamaran?.tahap })).join("\n") || "(tidak ada)";
       const tinggi = dinilai.slice(0, CONTOH);
       const bagian = (nama: string, isi: Lowongan[]) => `<lowongan kelompok="${nama}">\n${baris(isi)}\n</lowongan>`;
-      return `versi_kriteria: ${versiKriteria(kriteria)}\n\n<kriteria>\n${JSON.stringify(kriteria)}\n</kriteria>\n\n${semua.length} lowongan tampil, ${dinilai.length} sudah dinilai.\n\n${bagian("skor tertinggi", tinggi)}\n\n${bagian("skor terendah", dinilai.slice(tinggi.length).slice(-CONTOH))}\n\n${bagian("belum dinilai", belum.slice(0, CONTOH))}`;
+      return `versi_kriteria: ${versiKriteria(kriteria)}\n\n<kriteria>\n${JSON.stringify(kriteria)}\n</kriteria>\n\n${semua.length} lowongan tampil, ${dinilai.length} sudah dinilai.\n\n${bagian("skor tertinggi", tinggi)}\n\n${bagian("skor terendah", dinilai.slice(tinggi.length).slice(-CONTOH))}\n\n${bagian("belum dinilai", belum.slice(0, CONTOH))}\n\n${bagian("disisihkan pengguna", dilewati.slice(0, CONTOH))}`;
     },
 
     usulkan_kriteria: ({ versi_kriteria, alasan, ...kriteria }) => {

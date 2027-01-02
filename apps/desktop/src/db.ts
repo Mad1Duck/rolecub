@@ -43,6 +43,8 @@ export function bukaDb(berkas: string): Db {
     );
   // token tiap panggilan Claude; `biaya` dalam dolar menurut harga saat itu
   if (versi < 4) db.exec("CREATE TABLE pemakaian(hari TEXT NOT NULL, jenis TEXT NOT NULL, model TEXT NOT NULL, masuk INT NOT NULL, keluar INT NOT NULL, biaya REAL NOT NULL); PRAGMA user_version=4");
+  // yang sudah pernah diberitahukan; yang sudah ada sebelum tabel ini dianggap sudah. `hari` = terakhir terlihat
+  if (versi < 5) transaksi(db, () => db.exec("CREATE TABLE diberitahu(id TEXT PRIMARY KEY, hari TEXT NOT NULL); INSERT INTO diberitahu SELECT DISTINCT id, date('now') FROM hasil; PRAGMA user_version=5"));
   return db;
 }
 

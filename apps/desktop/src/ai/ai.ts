@@ -73,9 +73,9 @@ export class Ai {
     };
   }
 
-  /** Yang diminta lewat tombol dan belum dinilai dengan CV sekarang. */
+  /** Yang diminta lewat tombol, belum dinilai dengan CV sekarang, dan tidak disisihkan. */
   sisaDiminta() {
-    const sudah = this.db.prepare("SELECT 1 FROM kecocokan WHERE id=? AND versi=?");
+    const sudah = this.db.prepare("SELECT 1 FROM kecocokan WHERE id=?1 AND versi=?2 UNION SELECT 1 FROM lamaran WHERE id=?1 AND tahap='dilewati'");
     const versi = this.cv()?.versi ?? "";
     return this.sambungan.diminta.filter((id) => !sudah.get(id, versi));
   }

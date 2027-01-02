@@ -1,6 +1,6 @@
 /** Bentuk keluaran `radar.py --json` dan cara menyimpannya ke Postgres. */
 import { linkAman, type RincianRadar } from "@rolecub/core";
-import { and, lt, notExists, sql, eq } from "drizzle-orm";
+import { and, eq, inArray, lt, notExists, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db, Tx } from "@app/config/tokens";
 import { kode, sidik } from "@app/shared/kode";
@@ -57,6 +57,9 @@ export async function simpanLowongan(db: Db | Tx, baris: Baris[]) {
 export const selesaikan = (db: Db | Tx, hari: string) =>
   db.transaction(async (tx) => {
     await tx.insert(impor).values({ hari });
+    const lama = lt(lowongan.terakhir, sql`${hari}::date - ${SIMPAN_HARI}::int`);
+    // yang disisihkan tidak ikut menahan lowongannya
+    await tx.delete(lamaran).where(and(eq(lamaran.tahap, "dilewati"), inArray(lamaran.lowonganId, tx.select({ id: lowongan.id }).from(lowongan).where(lama))));
     const dilacak = tx.select({ ada: sql`1` }).from(lamaran).where(eq(lamaran.lowonganId, lowongan.id));
-    await tx.delete(lowongan).where(and(lt(lowongan.terakhir, sql`${hari}::date - ${SIMPAN_HARI}::int`), notExists(dilacak)));
+    await tx.delete(lowongan).where(and(lama, notExists(dilacak)));
   });

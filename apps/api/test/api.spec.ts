@@ -7,7 +7,7 @@ import path from "node:path";
 import { hariIni } from "@rolecub/core";
 import type { Kriteria } from "@rolecub/core/kriteria";
 import { eq, inArray, like, TransactionRollbackError } from "drizzle-orm";
-import { Queue } from "bullmq";
+import { Queue, type Worker } from "bullmq";
 import { websocket } from "hono/bun";
 import { container } from "hono-forge";
 import { createApp } from "../src/app";
@@ -235,6 +235,11 @@ test("lamaran hanya terlihat dan berubah untuk pemiliknya", async () => {
 
 test("permintaan yang salah ditolak", async () => {
   expect((await panggil(`/v1/lamaran/${id[0]}`, "PUT", { token: ana, body: { tahap: "ngawur" } })).status).toBe(400);
+  // disisihkan: tetap dikirim selama lolos saringan, supaya bisa dikembalikan
+  const daftarAna = async () => (await panggil("/v1/lowongan", "GET", { token: ana })).data.find((b: any) => b.id === id[0]);
+  expect((await panggil(`/v1/lamaran/${id[0]}`, "PUT", { token: ana, body: { tahap: "dilewati" } })).data).toEqual({ tahap: "dilewati", catatan: "", dilamarPada: null });
+  expect(await daftarAna()).toMatchObject({ lamaran: { tahap: "dilewati" } });
+  await panggil(`/v1/lamaran/${id[0]}`, "DELETE", { token: ana });
   expect((await panggil("/v1/lamaran/tidak-ada", "PUT", { token: ana, body: { tahap: "dilamar" } })).status).toBe(404);
   expect((await panggil("/v1/lowongan/tidak-ada", "GET", { token: ana })).status).toBe(404);
   for (const origin of ["https://jahat.test", "null"]) expect((await panggil(`/v1/lamaran/${id[0]}`, "PUT", { headers: { cookie: `rolecub_sesi=${ana}`, origin }, body: { tahap: "dilamar" } })).status).toBe(403);
@@ -298,8 +303,9 @@ test("pengambilan memperbarui lowongan dan membersihkan yang lama, kecuali yang 
     expect((await semua())[0]).toMatchObject({ judul: "Baru", isi: "Isi baru", sidik: sidik("Isi baru"), pertama: hari, bentuk: null, tenggat: null });
 
     await tx.update(lowongan).set({ terakhir: "2020-01-01" }).where(inArray(lowongan.id, [id[1]!, id[2]!]));
+    await tx.insert(lamaran).values({ penggunaId: (await tx.select({ id: lamaran.penggunaId }).from(lamaran).where(eq(lamaran.lowonganId, id[2]!)))[0]!.id, lowonganId: id[1]!, tahap: "dilewati" });
     await selesaikan(tx, hari);
-    // nomor 3 dilacak Ana
+    // nomor 3 dilacak Ana; yang hanya disisihkan tidak menahan nomor 2
     expect((await semua()).map((b) => b.id)).toEqual([id[0]!, id[2]!]);
     tx.rollback();
   });
@@ -366,6 +372,8 @@ test("jadwal yang tiba selagi pekerja mati dikejar begitu menyala", async () => 
     expect((await radar.status()).berjalan).toBe(true);
     expect(Date.parse((await radar.status()).berikutnya!)).toBeGreaterThan(Date.now());
   } finally {
+    // dimatikan selagi masih menyambung membuat ioredis menolak perintah yang tertunda
+    await (pekerja as unknown as { pekerja?: Worker }).pekerja?.waitUntilReady();
     await pekerja.onDestroy();
     await radar.antrean.obliterate({ force: true });
     await radar.onDestroy();
