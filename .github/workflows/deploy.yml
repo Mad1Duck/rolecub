@@ -40,6 +40,15 @@ jobs:
       - name: Show running containers
         run: docker compose -f docker-compose.prod.yml ps
 
+      # pekerja yang mati tidak terlihat dari web, jadi deploy-nya digagalkan
+      - name: Check the worker is ready
+        run: |
+          for i in $(seq 30); do
+            docker compose -f docker-compose.prod.yml logs --no-log-prefix rolecub-pekerja | grep -q "Pekerja radar siap" && exit 0
+            sleep 2
+          done
+          echo "Pekerja radar tidak menyala"; exit 1
+
       - name: Dump logs on failure
         if: failure()
         run: docker compose -f docker-compose.prod.yml logs --tail=100

@@ -38,6 +38,8 @@ export type StatusRadar = {
   kemajuan: string;
   /** Berubah tiap ada hasil baru di database selama berjalan. */
   tersimpan: number;
+  /** Waktu (ISO) kemajuan terakhir selama berjalan. Kalau sudah lama, pengambilannya macet. */
+  kabar?: string | null;
   /** Pesan kegagalan terakhir, kalau belum ada yang sukses sesudahnya. */
   gagal: string | null;
   /** Waktu (ISO) percobaan ulang, jadwal berikutnya, dan pengambilan sukses terakhir. */
@@ -46,7 +48,11 @@ export type StatusRadar = {
   selesai: string | null;
   /** Hanya di aplikasi desktop dengan akun: yang berjalan adalah penyamaan dengan server, bukan pengambilan. */
   sinkron?: boolean;
+  /** Bersama `sinkron`: keadaan pengambilan di server. */
+  server?: StatusRadar | null;
 };
+/** Satu langkah paling lama beberapa menit, termasuk mencoba ulang. */
+export const MACET = 15 * 60_000;
 
 /** Tanggal hari ini di WIB, YYYY-MM-DD. */
 export const hariIni = (sekarang = new Date()) => new Date(sekarang.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);

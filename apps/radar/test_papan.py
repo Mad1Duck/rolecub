@@ -100,11 +100,25 @@ class Cicil(unittest.TestCase):
                 return [{"legal": "x"}, {"position": "T"}]
             if "himalayas" in url:
                 return {"jobs": [] if url.endswith("page=3") else [url[-1]]}
+            if "remotejobs.org" in url:
+                return {"data": [url[-2:]], "pagination": {"has_more": not url.endswith("=50")}}
+            if "remotefirst" in url:
+                return {"jobs": [] if "page=2" in url else ["b"]}
             return {"jobs": ["a"], "nextCursor": None if "cursor" in url else "k/1"}
         self.assertEqual(list(bursa.halaman("remoteok", ambil)), [[{"position": "T"}]])
         self.assertEqual(list(bursa.halaman("himalayas", ambil)), [["1"], ["2"]])
         self.assertEqual(len(list(bursa.halaman("jobicy", ambil))), 2)
         self.assertTrue(alamat[-1].endswith("&cursor=k/1"))
+        self.assertEqual(list(bursa.halaman("remotejobs", ambil)), [["=0"], ["50"]])
+        self.assertEqual(len(list(bursa.halaman("remotefirst", ambil))), 6)
+
+    def test_bentuk_isi_remotejobs_dan_remotefirst(self):
+        x = {"company": {"name": "A &amp; B"}, "title": "T", "location": "Anywhere in the World", "type": "Contract", "posted_at": "2026-12-30T14:29:56+00:00", "url": "u", "description": "<p>Isi</p>"}
+        b = [radar.rapikan("remotejobs", "", {**x, "location_normalization": w}) for w in (None, {"allowed_countries": ["ID", *"ABCDEF"]}, {"work_arrangement": "hybrid"})]
+        self.assertEqual([(r["lokasi"], r["remote"]) for r in b], [("Anywhere in the World", True), ("Indonesia dan 6 negara lain", True), ("Anywhere in the World", False)])
+        self.assertEqual((b[0]["perusahaan"], b[0]["bentuk"], b[0]["posting"], b[0]["isi"]), ("A & B", "kontrak", "2026-12-30", "Isi"))
+        r = radar.rapikan("remotefirst", "", {"company_name": "A", "title": "T", "locations": [], "published_at": "2027-01-01T08:37:16", "url": "u", "description": ""})
+        self.assertEqual((r["lokasi"], r["posting"], radar.lokasi_status(r["lokasi"], ["worldwide"])), ("", "2027-01-01", "cek"))
 
     def test_dilanjutkan_tanpa_mengulang(self):
         self.mati = {"jobs.ashbyhq.com_1"}

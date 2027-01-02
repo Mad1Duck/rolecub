@@ -9,7 +9,7 @@ export const JAM = 3_600_000;
 export const OPSI_JOB = { attempts: 3, backoff: { type: "fixed", delay: JAM }, removeOnComplete: 20, removeOnFail: 20 };
 
 /** Kemajuan yang disimpan di job. `tersimpan` naik tiap ada hasil baru di database. */
-export type Kemajuan = { teks: string; tersimpan: number };
+export type Kemajuan = { teks: string; tersimpan: number; pada?: number };
 
 const iso = (waktu?: number | null) => (waktu ? new Date(waktu).toISOString() : null);
 
@@ -40,7 +40,9 @@ export class RadarService implements OnDestroy {
     const kemajuan = aktif?.progress as Partial<Kemajuan> | undefined;
     return {
       berjalan,
-      kemajuan: aktif ? (kemajuan?.teks ?? "Menyiapkan") : !berjalan ? "" : (await q.getWorkersCount()) ? "Menunggu giliran" : "Menunggu pekerja menyala",
+      // job tetap tercatat aktif sebentar walau pekerjanya sudah mati
+      kemajuan: !berjalan ? "" : !(await q.getWorkersCount()) ? "Menunggu pekerja menyala" : aktif ? (kemajuan?.teks ?? "Menyiapkan") : "Menunggu giliran",
+      kabar: aktif ? iso(Math.max(kemajuan?.pada ?? 0, aktif.processedOn ?? 0)) : null,
       tersimpan: kemajuan?.tersimpan ?? 0,
       gagal: berjalan ? null : (terakhirGagal?.failedReason ?? null),
       cobaLagi: ulang ? iso(await this.waktunya(ulang)) : null,

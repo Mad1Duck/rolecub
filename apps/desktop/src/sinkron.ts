@@ -10,6 +10,10 @@ import { bacaKriteria, tulisKriteria } from "./radar/kriteria";
 import type { Sumber } from "./radar/radar";
 
 const JEDA = 30 * 60_000;
+/** Selama tersambung, server memberi tahu kalau ada lowongan baru. Sisanya hanya perubahan dari browser. */
+const JEDA_LANGSUNG = 2 * 3_600_000;
+/** Diacak, supaya semua aplikasi tidak mengunduh bersamaan begitu pengambilan selesai. */
+const SEBAR = 30_000;
 const SEKALI = 100;
 const KIRIM_KRITERIA = "kirim_kriteria";
 type Antre = { id: string; n: string };
@@ -21,10 +25,11 @@ export class Sinkron implements Sumber {
   private gagal: string | null = null;
   private tersimpan = 0;
   private server?: StatusRadar;
+  private tunda?: NodeJS.Timeout;
   /** Lowongannya tidak dikenal server, jadi lamarannya hanya ada di laptop ini. Dicoba lagi sesudah aplikasi dibuka ulang. */
   private tertahan = new Set<string>();
 
-  constructor(private db: Db, private minta: Minta, private siarkan: (status: StatusRadar) => void, private kini = Date.now) {}
+  constructor(private db: Db, private minta: Minta, private siarkan: (status: StatusRadar) => void, private kini = Date.now, private tersambung = () => false, private sebar = SEBAR) {}
 
   status = (): StatusRadar => ({
     sinkron: true,
@@ -35,14 +40,27 @@ export class Sinkron implements Sumber {
     cobaLagi: null,
     berikutnya: this.server?.berikutnya ?? null,
     selesai: this.server?.selesai ?? setelan.baca(this.db, "sinkron_selesai"),
+    server: this.server ?? null,
   });
+
+  /** Keadaan terbaru dari server. Pengambilan yang selesai langsung ditarik. */
+  dariServer(server: StatusRadar) {
+    if (this.ditutup) return;
+    this.server = server;
+    this.kabari();
+    if (!server.selesai || server.selesai === setelan.baca(this.db, "sinkron_selesai") || this.tunda) return;
+    this.tunda = setTimeout(() => {
+      this.tunda = undefined;
+      if (!this.ditutup && !this.menarik && this.server?.selesai !== setelan.baca(this.db, "sinkron_selesai")) this.mulai();
+    }, Math.random() * this.sebar);
+  }
 
   private kabari = () => this.ditutup || this.siarkan(this.status());
   private belumTerkirim = () => (this.db.prepare("SELECT id, n FROM kirim").all() as Antre[]).filter((a) => !this.tertahan.has(a.n));
 
   periksa() {
     if (this.menarik) return;
-    if (this.gagal || this.belumTerkirim().length || this.kini() - Number(setelan.baca(this.db, "sinkron_terakhir")) >= JEDA) this.mulai();
+    if (this.gagal || this.belumTerkirim().length || this.kini() - Number(setelan.baca(this.db, "sinkron_terakhir")) >= (this.tersambung() ? JEDA_LANGSUNG : JEDA)) this.mulai();
   }
 
   mulai() {
@@ -66,6 +84,7 @@ export class Sinkron implements Sumber {
 
   tutup() {
     this.ditutup = true;
+    clearTimeout(this.tunda);
   }
 
   /** Satu per satu, supaya yang ditarik tidak menimpa yang sedang dikirim. */

@@ -2,7 +2,7 @@
 
 > Temukan peranmu. Lamar dengan berani.
 
-Mencari lowongan remote dari Greenhouse, Lever, Ashby, Workable, Recruitee, Himalayas, Jobicy, dan Remote OK, menyaringnya menurut kriteria tiap orang, dan mencatat lamarannya.
+Mencari lowongan remote dari Greenhouse, Lever, Ashby, Workable, Recruitee, Himalayas, Jobicy, Remote OK, RemoteJobs.org, dan Remote First Jobs, menyaringnya menurut kriteria tiap orang, dan mencatat lamarannya.
 
 Monorepo Bun:
 
@@ -45,7 +45,7 @@ Aplikasi yang terpasang memeriksa rilis baru tiap 4 jam dan mengunduhnya di lata
 
 - Data di `%APPDATA%\Rolecub`: `rolecub.db` (SQLite), `indeks/` (daftar perusahaan), `akun.json`, dan `akun/<id>/rolecub.db` untuk tiap akun. `ROLECUB_DATA` memakai folder lain, untuk mencoba tanpa menyentuh data asli.
 - Akun pertama yang masuk membawa salinan data yang dipakai tanpa akun. Keluar mengembalikan ke data tanpa akun.
-- Tanpa akun, lowongan diambil `src/radar` di proses terpisah, tiap pukul 06.00 WIB selama aplikasi menyala atau ada di baki. Dengan akun, `src/sinkron.ts` menyamakan dengan server tiap 30 menit. Perubahan tanpa internet dikirim begitu tersambung.
+- Tanpa akun, lowongan diambil `src/radar` di proses terpisah, tiap pukul 06.00 WIB selama aplikasi menyala atau ada di baki. Dengan akun, `src/langsung.ts` mendengarkan server lewat WebSocket, dan `src/sinkron.ts` menarik lowongan begitu pengambilan di server selesai. Di luar itu disamakan tiap 2 jam, atau tiap 30 menit kalau WebSocket-nya putus. Perubahan tanpa internet dikirim begitu tersambung.
 - API key Claude dan token akun dikunci dengan `safeStorage` (akun Windows). Halaman hanya menerima empat karakter terakhir API key.
 - Aplikasi Claude bisa disambungkan sebagai pengganti API key (`apps/desktop/src/mcp`). Claude menjalankan `jembatan.cjs`, yang meneruskan panggilan ke Rolecub lewat named pipe bertoken; tidak ada port yang dibuka. Alatnya hanya membaca CV dan lowongan, menyimpan nilai dan draf, memberi bintang, mengubah tahap, mengambil lowongan, mengusulkan kriteria, dan membuka formulir tanpa mengirimnya. Usulan kriteria (`apps/desktop/src/usulan.ts`) hanya dititipkan; yang memberlakukannya pengguna, lewat tombol di panel Kriteria. Tidak ada alat untuk menghapus data, mengubah kriteria langsung, atau membaca email. Sambungannya mati sampai dinyalakan di panel CV. Saat dinyalakan, Rolecub menambah `mcpServers.rolecub` di `claude_desktop_config.json` (aslinya disalin ke `.sebelum-rolecub`), dan menghapusnya lagi saat dimatikan.
 - Tombol AI membuka `claude://claude.ai/new?q=…` dengan perintah siap kirim (`Mcp.minta`). Judul dan nama perusahaan tidak ditulis di perintahnya, karena berasal dari luar. Kalau API key juga terpasang, pengguna memilih jalurnya di panel CV.
@@ -110,8 +110,8 @@ Dikerjakan proses terpisah, **pekerja** (`apps/api/src/pekerja.ts`), lewat antre
 - Masuk ke database tiap 60 perusahaan. Yang tidak terlihat 30 hari dihapus, kecuali ada yang melacaknya.
 - Sampelnya `jumlah_papan` perusahaan, dipilih acak tetapi tetap menurut `benih` di `apps/radar/rolecub.toml`. Kriteria di berkas itu hanya untuk menjalankan `radar.py` sendiri.
 - Pengelola (`ADMIN_EMAIL`) bisa menambah perusahaan lewat menu **Akun**, dengan menempel link halaman kariernya. Perusahaan itu selalu ikut diambil, di luar sampel, mulai jadwal berikutnya. [Cara mengaturnya](apps/api/README.md#pengelola-sumber-lowongan).
-- Himalayas, Jobicy, dan Remote OK dibaca lewat API resminya (`apps/radar/bursa.py`). Syaratnya: sumbernya ditautkan, dan tombol lamar memakai link dari API apa adanya. Dari Himalayas hanya yang terbuka untuk pelamar di Indonesia. Lowongan yang juga ada di halaman karier perusahaannya tampil sekali.
-- Yang sengaja tidak dipakai: LinkedIn, Indeed, dan Glassdoor (melarang pengambilan otomatis), We Work Remotely (aturan API-nya melarang penyimpanan dan pemakaian untuk layanan pencari kerja), Remotive (melarang lowongannya ditampilkan di balik pendaftaran).
+- Himalayas, Jobicy, Remote OK, RemoteJobs.org, dan Remote First Jobs dibaca lewat API resminya (`apps/radar/bursa.py`). Syaratnya: sumbernya ditautkan, dan tombol lamar memakai link dari API apa adanya. Dari Himalayas dan RemoteJobs.org hanya yang terbuka untuk pelamar di Indonesia. Dari Remote First Jobs 500 yang terbaru, ditambah 500 software dan 500 desain. Lowongan yang juga ada di halaman karier perusahaannya tampil sekali.
+- Yang sengaja tidak dipakai: LinkedIn, Indeed, dan Glassdoor (melarang pengambilan otomatis), We Work Remotely (aturan API-nya melarang penyimpanan dan pemakaian untuk layanan pencari kerja), Remotive (melarang lowongannya ditampilkan di balik pendaftaran), Adzuna (perlu lisensi kalau di balik login), 4 Day Week dan Working Nomads (melarang dipakai untuk layanan sejenis), Landing.jobs (`robots.txt`-nya menutup API), Arbeitnow (hampir semuanya di Jerman dan negaranya tidak disebut).
 - API Recruitee mewajibkan token milik perusahaan mulai 10 Februari 2027, jadi sumber itu berhenti sendiri (`BERAKHIR`). SmartRecruiters tidak dipakai karena `robots.txt` API-nya melarang bot.
 - Pengambilan yang terputus dilanjutkan. Yang terulang paling banyak satu halaman indeks atau 60 perusahaan.
 

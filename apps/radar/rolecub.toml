@@ -2,7 +2,7 @@
 # Tambah pencarian dengan menyalin satu blok [[pencarian]].
 
 [umum]
-sumber = ["greenhouse", "lever", "lever-eu", "ashby", "workable", "recruitee", "himalayas", "jobicy", "remoteok"]   # recruitee berhenti sendiri 10 Februari 2027
+sumber = ["greenhouse", "lever", "lever-eu", "ashby", "workable", "recruitee", "himalayas", "jobicy", "remoteok", "remotejobs", "remotefirst"]   # recruitee berhenti sendiri 10 Februari 2027
 jumlah_papan = 1400        # papan yang berisi lowongan, diambil acak
 benih = 1                  # angka sama = sampel perusahaan yang sama
 abaikan_perusahaan = ["jobgether"]   # agregator, bukan perusahaan langsung

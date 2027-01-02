@@ -128,7 +128,7 @@ class Atur(unittest.TestCase):
     def test_menolak_salah_ketik(self):
         asli = r.ATUR.read_text(encoding="utf-8")
         for lama, baru, pesan in [("umur_maksimal_hari", "umur_maksimum", "umur_maksimum"), ('"full-time"]', '"fulltime"]', "fulltime"), ("jumlah_papan = 1400", 'jumlah_papan = "x"', "jumlah_papan"),
-                                  ('"remoteok"]', '"linkedin"]', "linkedin"), ("benih = 1", "benih = ", "tidak bisa dibaca")]:
+                                  ('"remotefirst"]', '"linkedin"]', "linkedin"), ("benih = 1", "benih = ", "tidak bisa dibaca")]:
             self.assertIn(lama, asli)
             with tempfile.TemporaryDirectory() as d:
                 f = pathlib.Path(d) / "a.toml"

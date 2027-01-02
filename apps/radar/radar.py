@@ -181,6 +181,15 @@ def baca(sistem, x):
     if sistem == "remoteok":
         return dict(perusahaan=baris(x["company"]), judul=baris(x["position"]), lokasi=baris(x.get("location")), remote=True, bentuk="",
                     posting=(x.get("date") or "")[:10], tenggat="", link=x["url"], isi=polos(x.get("description")))
+    if sistem == "remotejobs":
+        w = x.get("location_normalization") or {}
+        n = w.get("allowed_countries") or []
+        return dict(perusahaan=baris(x["company"]["name"]), judul=baris(x["title"]), lokasi=f"Indonesia dan {len(n) - 1} negara lain" if len(n) > 6 and "ID" in n else baris(x.get("location")),
+                    remote=w.get("work_arrangement") not in ("hybrid", "onsite"), bentuk=jenis(x.get("type")),
+                    posting=(x.get("posted_at") or "")[:10], tenggat="", link=x["url"], isi=polos(x.get("description")))
+    if sistem == "remotefirst":   # lokasi kosong berarti tidak diketahui, bukan seluruh dunia
+        return dict(perusahaan=baris(x["company_name"]), judul=baris(x["title"]), lokasi=", ".join(x.get("locations") or []), remote=True, bentuk="",
+                    posting=(x.get("published_at") or "")[:10], tenggat="", link=x["url"], isi=polos(x.get("description")))
     if sistem == "greenhouse":
         lok = (x.get("location") or {}).get("name") or ""
         return dict(judul=x["title"], lokasi=lok, remote=ada(["remote", "home based", "anywhere", "worldwide"], lok), bentuk="",

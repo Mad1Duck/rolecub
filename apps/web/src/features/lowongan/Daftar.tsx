@@ -1,4 +1,4 @@
-import type { Lowongan } from "@rolecub/core";
+import { type Lowongan, namaSistem } from "@rolecub/core";
 import { cn } from "@rolecub/ui";
 import { Star } from "lucide-react";
 import { Status, Tahap, Tindakan, umur } from "@/components";
@@ -29,6 +29,7 @@ function Baris({ baris, dipilih, onBuka, simpan }: { baris: Lowongan; dipilih: b
           <Status baris={baris} />
           {baris.kecocokan && <Skor nilai={baris.kecocokan} />}
           {umur(baris.posting)}
+          <span>{namaSistem(baris.sistem)}</span>
           {lanjut && <Tahap baris={baris} />}
           <Tindakan baris={baris} />
         </span>

@@ -4,6 +4,8 @@ Syaratnya: sumbernya disebut dengan tautan, dan tombol lamar memakai link dari A
   himalayas: https://himalayas.app/api, https://himalayas.app/terms#api
   jobicy:    https://jobicy.com/jobs-rss-feed
   remoteok:  https://remoteok.com/api (bagian "legal")
+  remotejobs: https://remotejobs.org/developers/api (paling banyak 200 permintaan per jam)
+  remotefirst: https://remotefirstjobs.com/jobs-api ("API rules"; tidak boleh diteruskan ke layanan lain sebagai kumpulan data)
 """
 import json
 import time
@@ -13,7 +15,9 @@ import urllib.request
 
 from papan import GALAT, UA
 
-BURSA = {"himalayas": "Himalayas", "jobicy": "Jobicy", "remoteok": "Remote OK"}
+BURSA = {"himalayas": "Himalayas", "jobicy": "Jobicy", "remoteok": "Remote OK", "remotejobs": "RemoteJobs.org", "remotefirst": "Remote First Jobs"}
+# paling banyak 500 lowongan terbaru tiap pencarian, jadi kategori yang paling dicari dibaca tersendiri
+PENCARIAN_RFJ = ["", "&category=software-development", "&category=design"]
 MAKS = 250   # halaman; pengaman kalau situsnya tidak pernah berkata habis
 
 
@@ -35,6 +39,15 @@ def halaman(sistem, ambil=ambil_json):
     if sistem == "remoteok":
         yield [x for x in ambil("https://remoteok.com/api") if x.get("position")]   # yang pertama berisi syarat pemakaian
         return
+    if sistem == "remotefirst":
+        for cari in PENCARIAN_RFJ:
+            for i in range(5):
+                daftar = ambil(f"https://remotefirstjobs.com/api/search-jobs?page={i}{cari}")["jobs"]
+                if not daftar:
+                    break
+                yield daftar
+                time.sleep(0.3)
+        return
     kursor = ""
     for i in range(1, MAKS + 1):
         if sistem == "himalayas":   # seluruh isinya lebih dari 100 ribu, jadi hanya yang terbuka untuk pelamar di Indonesia
@@ -42,6 +55,11 @@ def halaman(sistem, ambil=ambil_json):
             if not daftar:
                 return
             yield daftar
+        elif sistem == "remotejobs":   # yang terbuka untuk pelamar di Indonesia
+            d = ambil(f"https://remotejobs.org/api/v1/jobs?country=ID&limit=50&offset={(i - 1) * 50}")
+            yield d["data"]
+            if not d["data"] or not d["pagination"]["has_more"]:
+                return
         else:
             d = ambil("https://jobicy.com/api/jobs?count=100" + (f"&cursor={urllib.parse.quote(kursor)}" if kursor else ""))
             yield d["jobs"]

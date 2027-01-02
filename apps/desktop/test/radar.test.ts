@@ -188,13 +188,19 @@ test("situs lowongan: disimpan per halaman, yang putus dicoba sekali lagi, dan t
 test("halaman situs lowongan dan bentuk isinya", async () => {
   const baca = async (sistem: Bursa) => {
     const isi: unknown[] = [];
-    const ambil = async (url: string) => (url.includes("remoteok") ? [{ legal: "x" }, { position: "T" }] : url.includes("himalayas") ? { jobs: url.endsWith("page=3") ? [] : [url.at(-1)] } : { jobs: [url.split("cursor=")[1] ?? ""], nextCursor: url.includes("cursor") ? null : "k/1" });
+    const ambil = async (url: string) => (url.includes("remotejobs.org") ? { data: [url.slice(-2)], pagination: { has_more: !url.endsWith("=50") } } : url.includes("remotefirst") ? { jobs: url.includes("page=2") ? [] : ["b"] } : url.includes("remoteok") ? [{ legal: "x" }, { position: "T" }] : url.includes("himalayas") ? { jobs: url.endsWith("page=3") ? [] : [url.at(-1)] } : { jobs: [url.split("cursor=")[1] ?? ""], nextCursor: url.includes("cursor") ? null : "k/1" });
     for await (const h of halaman(sistem, { ambil, tunggu: async () => {} })) isi.push(...h);
     return isi;
   };
   assert.deepEqual(await baca("remoteok"), [{ position: "T" }]);
   assert.deepEqual(await baca("himalayas"), ["1", "2"]);
   assert.deepEqual(await baca("jobicy"), ["", "k%2F1"]);
+  assert.deepEqual(await baca("remotejobs"), ["=0", "50"]);
+  assert.equal((await baca("remotefirst")).length, 6);
+  const r = (location_normalization: unknown) => rapikanBursa("remotejobs", { company: { name: "A &amp; B" }, title: "T", location: "Anywhere in the World", location_normalization, type: "Contract", posted_at: "2026-12-30T14:29:56+00:00", url: "u" });
+  assert.deepEqual([r(null), r({ allowed_countries: ["ID", ..."ABCDEF"] }), r({ work_arrangement: "hybrid" })].map((b) => [b.lokasi, b.remote]), [["Anywhere in the World", true], ["Indonesia dan 6 negara lain", true], ["Anywhere in the World", false]]);
+  assert.deepEqual([r(null).perusahaan, r(null).bentuk, r(null).posting], ["A & B", "kontrak", "2026-12-30"]);
+  assert.equal(rapikanBursa("remotefirst", { company_name: "A", title: "T", locations: [], published_at: "2027-01-01T08:37:16", url: "u" }).lokasi, "");
   const h = (locationRestrictions: string[]) => rapikanBursa("himalayas", { companyName: "A", title: "T", locationRestrictions, employmentType: "Contractor", pubDate: 1798700000, applicationLink: "u" });
   assert.deepEqual([h([]).lokasi, h(["Indonesia", "Vietnam"]).lokasi, h(["A", "B", "C", "D", "E", "F", "Indonesia"]).lokasi, h([]).bentuk], ["Worldwide", "Indonesia, Vietnam", "Indonesia dan 6 negara lain", "kontrak"]);
   const j = rapikanBursa("jobicy", { companyName: "A &amp; B", jobTitle: "T", jobGeo: "APAC,  Canada", jobType: ["Part-Time"], pubDate: "2026-12-31T07:55:14+00:00", url: "u" });

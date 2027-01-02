@@ -29,16 +29,20 @@ export class RadarPekerja implements OnInit, OnDestroy {
     // walau ada dua pekerja (Docker dan dev), tetap satu pengambilan pada satu waktu
     await antrean.setGlobalConcurrency(1);
     if (env.RADAR_OTOMATIS) {
+      // memasang ulang memajukan jadwalnya, jadi yang tiba selagi pekerja mati harus dilihat sebelumnya
+      const [lama] = await antrean.getJobSchedulers(0, 0);
+      const terlewat = !!lama?.next && lama.next <= Date.now();
       await antrean.upsertJobScheduler(JADWAL, { pattern: env.RADAR_JADWAL, tz: "Asia/Jakarta" }, { name: "jadwal", opts: OPSI_JOB });
       // jadwal yang terlewat selagi laptop mati dikejar sekarang, kecuali memang sudah ada yang berjalan atau menunggu diulang
       const [akhir] = await this.db.select({ pada: impor.dibuat }).from(impor).orderBy(desc(impor.dibuat)).limit(1);
       const { berjalan, cobaLagi } = await this.radar.status();
-      if (!berjalan && !cobaLagi && (!akhir || Date.now() - akhir.pada.getTime() >= 24 * JAM)) await this.radar.tambah();
+      if (!berjalan && !cobaLagi && (terlewat || !akhir || Date.now() - akhir.pada.getTime() >= 24 * JAM)) await this.radar.tambah();
     } else await antrean.removeJobScheduler(JADWAL);
 
     // pekerja yang mati mendadak membuat job-nya diambil lagi, bukan dianggap gagal
     this.pekerja = new Worker(env.RADAR_ANTREAN, (job, token) => this.kerjakan(job, token), { connection: { url: env.REDIS_URL, maxRetriesPerRequest: null }, maxStalledCount: 10 });
     this.pekerja.on("error", (error) => this.logger.error({ error: String(error) }, "pekerja radar"));
+    this.pekerja.on("ready", () => void this.radar.siarkan());
     this.pekerja.on("active", () => void this.radar.siarkan());
     this.pekerja.on("completed", () => void this.radar.siarkan());
     this.pekerja.on("failed", (_job, error) => {
@@ -88,7 +92,7 @@ export class RadarPekerja implements OnInit, OnDestroy {
           await simpanLowongan(this.db, isi.hasil);
           kemajuan.tersimpan += isi.hasil.length;
         } else kemajuan.teks = isi.kemajuan;
-        await job.updateProgress({ ...kemajuan });
+        await job.updateProgress({ ...kemajuan, pada: Date.now() });
         await this.radar.siarkan();
       }
     };

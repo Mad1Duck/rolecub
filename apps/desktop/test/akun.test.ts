@@ -11,6 +11,7 @@ import { Akun, GalatServer, type Minta } from "../src/akun";
 import { bukaDb, type Db, kode, setelan } from "../src/db";
 import { daftar, hapusLamaran, simpanLamaran } from "../src/lowongan";
 import { bacaKriteria, tulisKriteria } from "../src/radar/kriteria";
+import { dengarServer } from "../src/langsung";
 import { bawaData, Sinkron } from "../src/sinkron";
 
 const folder = (t: TestContext) => {
@@ -225,6 +226,76 @@ test("sinkron: lamaran untuk lowongan yang tidak dikenal server tidak hilang", a
   assert.equal(daftar(db).find((b) => b.id === ID[2])!.lamaran!.catatan, "penting");
   k.periksa();
   assert.equal(k.status().berjalan, false, "tidak dicoba terus-menerus");
+});
+
+test("sinkron: pengambilan yang selesai di server langsung ditarik, yang masih berjalan hanya ditampilkan", async () => {
+  const { s, minta } = siapkanServer();
+  const db = bukaDb(":memory:");
+  const siaran: any[] = [];
+  let kini = 1e12;
+  let tersambung = true;
+  const k = new Sinkron(db, minta, (x) => siaran.push(x), () => kini, () => tersambung, 0);
+  const server = { berjalan: true, kemajuan: "300 dari 1400", tersimpan: 1, gagal: null, cobaLagi: null, berikutnya: null, selesai: null };
+  const selesai = { ...server, berjalan: false, selesai: "2026-12-31T00:00:00.000Z" };
+  const jeda = () => new Promise((r) => setTimeout(r, 30));
+  k.dariServer(server);
+  await jeda();
+  assert.deepEqual([siaran.at(-1).server.kemajuan, siaran.at(-1).berjalan, s.diminta.length], ["300 dari 1400", false, 0]);
+
+  const ditarik = () => s.diminta.filter((x) => x === "GET /lowongan").length;
+  k.dariServer(selesai);
+  k.dariServer(selesai);
+  await jeda();
+  await tenang(k);
+  k.dariServer(selesai);
+  await jeda();
+  assert.equal(ditarik(), 1, "satu pengambilan ditarik sekali");
+
+  kini += 3_600_000;
+  k.periksa();
+  assert.equal(k.status().berjalan, false, "selama tersambung tidak perlu sering bertanya");
+  tersambung = false;
+  k.periksa();
+  assert.equal(k.status().berjalan, true);
+  await tenang(k);
+  k.tutup();
+});
+
+test("mendengarkan server: menyambung ulang sesudah putus, dan berhenti saat ditutup", async (t) => {
+  const asli = globalThis.WebSocket;
+  t.after(() => (globalThis.WebSocket = asli));
+  const dibuat: any[] = [];
+  class Tiruan {
+    static OPEN = 1;
+    readyState = 1;
+    onclose?: () => void;
+    constructor(readonly url: string) {
+      dibuat.push(this);
+    }
+    close() {
+      this.onclose?.();
+    }
+  }
+  globalThis.WebSocket = Tiruan as never;
+  const isi = (kemajuan: string) => ({ berjalan: true, kemajuan }) as any;
+  const diterima: string[] = [];
+  const l = dengarServer("https://s.test", async () => isi("awal"), (s) => diterima.push(s.kemajuan), 1);
+  const jeda = () => new Promise((r) => setTimeout(r, 30));
+  assert.equal(dibuat[0].url, "wss://s.test/api/v1/radar/ws");
+  dibuat[0].onopen();
+  await jeda();
+  dibuat[0].onmessage({ data: JSON.stringify({ data: isi("satu") }) });
+  dibuat[0].onmessage({ data: "rusak" });
+  dibuat[0].onclose();
+  await jeda();
+  assert.equal(dibuat.length, 2);
+  dibuat[0].onmessage({ data: JSON.stringify({ data: isi("lama") }) });
+  l.sambungUlang();
+  assert.equal(dibuat.length, 3);
+  l.tutup();
+  dibuat[2].onmessage({ data: JSON.stringify({ data: isi("terlambat") }) });
+  await jeda();
+  assert.deepEqual([diterima, dibuat.length, l.tersambung()], [["awal", "satu"], 3, false]);
 });
 
 test("profil ditutup selagi menyamakan: tidak menulis ke database yang sudah ditutup", async () => {

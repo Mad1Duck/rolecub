@@ -14,9 +14,13 @@ export const BURSA = {
   himalayas: { nama: "Himalayas", alamat: "https://himalayas.app/" },
   jobicy: { nama: "Jobicy", alamat: "https://jobicy.com/" },
   remoteok: { nama: "Remote OK", alamat: "https://remoteok.com/" },
+  remotejobs: { nama: "RemoteJobs.org", alamat: "https://remotejobs.org/" },
+  remotefirst: { nama: "Remote First Jobs", alamat: "https://remotefirstjobs.com/" },
 } as const;
 export type Bursa = keyof typeof BURSA;
 export const bursaDari = (sistem: string) => (Object.hasOwn(BURSA, sistem) ? BURSA[sistem as Bursa] : undefined);
+/** "Himalayas, Jobicy, dan Remote OK" */
+export const NAMA_BURSA = new Intl.ListFormat("id").format(Object.values(BURSA).map((b) => b.nama));
 export const namaSistem = (sistem: string) => NAMA_SISTEM[sistem as Sistem] ?? bursaDari(sistem)?.nama ?? sistem;
 /** Mulai tanggal ini Recruitee mewajibkan token milik perusahaannya: https://docs.recruitee.com/reference/authentication-1 */
 export const BERAKHIR: Partial<Record<Sistem, string>> = { recruitee: "2027-02-10" };

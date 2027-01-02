@@ -1,4 +1,4 @@
-import { namaSistem, type Sumber } from "@rolecub/core";
+import { NAMA_BURSA, namaSistem, type Sumber } from "@rolecub/core";
 import { api, Button, Input } from "@rolecub/ui";
 import { useState } from "react";
 import { Galat } from "@/components";
@@ -36,7 +36,7 @@ export function SumberLowongan() {
           <Input id="sumber" maxLength={500} autoComplete="off" spellCheck={false} placeholder="https://jobs.lever.co/perusahaan" aria-describedby="sumber-b" value={link} onChange={(e) => setLink(e.target.value)} />
           <Button disabled={sibuk || !link.trim()}>{sibuk ? "Memeriksa" : "Tambah"}</Button>
         </div>
-        <p id="sumber-b" className="text-[13px] text-muted">Link halaman karier di Greenhouse, Lever, Ashby, Workable, atau Recruitee. Berlaku untuk semua pengguna. Himalayas, Jobicy, dan Remote OK sudah diambil otomatis.</p>
+        <p id="sumber-b" className="text-[13px] text-muted">Link halaman karier di Greenhouse, Lever, Ashby, Workable, atau Recruitee. Berlaku untuk semua pengguna. {NAMA_BURSA} sudah diambil otomatis.</p>
       </form>
       <Galat pesan={galat || error || ""} />
       {kabar && <p role="status" className="text-[13px]">{kabar}</p>}

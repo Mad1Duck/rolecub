@@ -16,7 +16,8 @@ import { Mcp } from "./mcp/mcp";
 import { ambilPenanda, Pembaruan } from "./pembaruan";
 import { pindahkanToml } from "./radar/kriteria";
 import type { PesanRadar } from "./radar/proses";
-import { type Jalankan, Radar } from "./radar/radar";
+import { dengarServer, type Langsung } from "./langsung";
+import { type Jalankan, Radar, type Sumber } from "./radar/radar";
 import { bawaData, Sinkron } from "./sinkron";
 
 /** Alamat server akun, ditetapkan saat aplikasi dibangun (scripts/build.mjs). Kosong = tanpa akun. */
@@ -90,7 +91,13 @@ function bukaProfil(akun: Akun, pembaruan: Pembaruan, siapa: Pengguna | null, si
 
   let aktif = true;
   const siarkan = (saluran: string) => (data: unknown) => void (aktif && jendela?.webContents.send("siaran", saluran, data));
-  const sumber = siapa ? new Sinkron(db, akun.minta, siarkan("/radar")) : new Radar(db, ambil(folder), siarkan("/radar"));
+  let langsung: Langsung | undefined;
+  let sumber: Sumber;
+  if (siapa) {
+    const sinkron = new Sinkron(db, akun.minta, siarkan("/radar"), Date.now, () => !!langsung?.tersambung());
+    langsung = dengarServer(SERVER, () => akun.minta("GET", "/radar"), (status) => sinkron.dariServer(status));
+    sumber = sinkron;
+  } else sumber = new Radar(db, ambil(folder), siarkan("/radar"));
   const ai = new Ai(db, brankas, siarkan("/ai"));
   const gmail = new Gmail({ klien: GOOGLE, db, brankas, bukaBrowser: (alamat) => shell.openExternal(alamat), siarkan: siarkan("/gmail") });
   const formulir = new FormulirJendela(db, ai, path.join(pusat, "cv-sementara"), () => jendela, siarkan("/lamar"));
@@ -127,6 +134,7 @@ function bukaProfil(akun: Akun, pembaruan: Pembaruan, siapa: Pengguna | null, si
     gmail,
     formulir,
     server: buatApp({ db, sumber, ai, mcp, lamar: formulir, gmail, akun, pembaruan }),
+    bangun: () => langsung?.sambungUlang(),
     sibuk() {
       const { membaca, menilai, menyusun, menyusul } = ai.status();
       const surat = gmail.status();
@@ -135,6 +143,7 @@ function bukaProfil(akun: Akun, pembaruan: Pembaruan, siapa: Pengguna | null, si
     tutup() {
       mcp.tutup();
       formulir.tutup();
+      langsung?.tutup();
       sumber.tutup();
       aktif = false;
       void Promise.allSettled([ai.tutup(), gmail.tutup()]).then(() => tutupDb(db));
@@ -254,7 +263,7 @@ function mulai() {
   };
   periksa();
   setInterval(periksa, PERIKSA_JADWAL);
-  powerMonitor.on("resume", periksa);
+  powerMonitor.on("resume", () => (profil.bangun(), periksa()));
 }
 
 // dua aplikasi yang menulis data yang sama bisa saling menimpa

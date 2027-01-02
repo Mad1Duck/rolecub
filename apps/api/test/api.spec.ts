@@ -13,7 +13,8 @@ import { container } from "hono-forge";
 import { createApp } from "../src/app";
 import { env } from "../src/env";
 import { db } from "../src/infra/database/client";
-import { kodeMasuk, lamaran, lowongan, pengguna, sesi, sumber } from "../src/infra/database/schema";
+import { impor, kodeMasuk, lamaran, lowongan, pengguna, sesi, sumber } from "../src/infra/database/schema";
+import { Logger } from "../src/infra/logger";
 import { type Baris, keluaranSchema, selesaikan, simpanLowongan } from "../src/infra/radar";
 import { RadarPekerja } from "../src/modules/radar/radar.pekerja";
 import { RadarService } from "../src/modules/radar/radar.service";
@@ -332,7 +333,8 @@ test("antrean: kemajuan disiarkan, mulai ganda ditolak, yang gagal dijadwalkan u
   };
 
   await radar.mulai();
-  await tunggu((s) => s.kemajuan === `hari ${hari} 1`);
+  const jalan = await tunggu((s) => s.kemajuan === `hari ${hari} 1`);
+  expect(Math.abs(Date.now() - Date.parse(jalan.kabar))).toBeLessThan(10_000);
   await expect(radar.mulai()).rejects.toThrow("sedang berjalan");
   const gagal = await tunggu((s) => !s.berjalan && s.gagal);
   expect(gagal.gagal).toBe("internet mati");
@@ -346,4 +348,27 @@ test("antrean: kemajuan disiarkan, mulai ganda ditolak, yang gagal dijadwalkan u
   ws.close();
   // dari luar tidak bisa dimulai
   expect((await panggil("/v1/radar", "POST")).status).toBe(404);
+});
+
+test("jadwal yang tiba selagi pekerja mati dikejar begitu menyala", async () => {
+  const semula = { ...env };
+  Object.assign(env, { RADAR_OTOMATIS: true, RADAR_ANTREAN: `uji-${crypto.randomUUID()}`, RADAR_JADWAL: "0 0 1 1 *" });
+  const logger = container.resolve(Logger);
+  const radar = new RadarService(logger);
+  const pekerja = new RadarPekerja(db, logger, radar);
+  // pengambilan terakhir baru saja, jadi yang mengejar memang karena jadwalnya terlewat
+  const [baru] = await db.insert(impor).values({ hari }).returning();
+  try {
+    await radar.antrean.upsertJobScheduler("harian", { pattern: "* * * * * *" }, { name: "jadwal" });
+    await Bun.sleep(1200);
+    await pekerja.onInit();
+    expect((await radar.status()).berjalan).toBe(true);
+    expect(Date.parse((await radar.status()).berikutnya!)).toBeGreaterThan(Date.now());
+  } finally {
+    await pekerja.onDestroy();
+    await radar.antrean.obliterate({ force: true });
+    await radar.onDestroy();
+    await db.delete(impor).where(eq(impor.id, baru!.id));
+    Object.assign(env, semula);
+  }
 });

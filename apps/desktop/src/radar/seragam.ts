@@ -134,6 +134,20 @@ function bacaBursa(sistem: Bursa, x: any): MentahBursa {
       perusahaan: baris(wajib(x.companyName, "companyName")), judul: baris(wajib(x.jobTitle, "jobTitle")), lokasi: baris(x.jobGeo), remote: true, bentuk: jenis((x.jobType ?? []).join(" ")),
       posting: (x.pubDate || "").slice(0, 10), tenggat: "", link: wajib(x.url, "url"), isi: polos(x.jobDescription),
     };
+  if (sistem === "remotejobs") {
+    const w = x.location_normalization ?? {};
+    const n: string[] = w.allowed_countries ?? [];
+    return {
+      perusahaan: baris(wajib(x.company?.name, "company")), judul: baris(wajib(x.title, "title")), lokasi: n.length > 6 && n.includes("ID") ? `Indonesia dan ${n.length - 1} negara lain` : baris(x.location),
+      remote: !["hybrid", "onsite"].includes(w.work_arrangement), bentuk: jenis(x.type), posting: (x.posted_at || "").slice(0, 10), tenggat: "", link: wajib(x.url, "url"), isi: polos(x.description),
+    };
+  }
+  if (sistem === "remotefirst")
+    return {
+      // lokasi kosong berarti tidak diketahui, bukan seluruh dunia
+      perusahaan: baris(wajib(x.company_name, "company_name")), judul: baris(wajib(x.title, "title")), lokasi: (x.locations ?? []).join(", "), remote: true, bentuk: "",
+      posting: (x.published_at || "").slice(0, 10), tenggat: "", link: wajib(x.url, "url"), isi: polos(x.description),
+    };
   return {
     perusahaan: baris(wajib(x.company, "company")), judul: baris(wajib(x.position, "position")), lokasi: baris(x.location), remote: true, bentuk: "",
     posting: (x.date || "").slice(0, 10), tenggat: "", link: wajib(x.url, "url"), isi: polos(x.description),

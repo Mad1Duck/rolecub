@@ -1,4 +1,5 @@
 /** Halaman perkenalan, tampil di browser sebelum masuk. */
+import { NAMA_BURSA } from "@rolecub/core";
 import { Button } from "@rolecub/ui";
 import { Bell, Check, Download, FileText, Filter, Mail, NotebookPen, PenLine } from "lucide-react";
 
@@ -35,7 +36,7 @@ const VERSI = [
 ];
 
 const TANYA = [
-  ["Lowongannya dari mana?", "Dari halaman karier perusahaan yang memakai Greenhouse, Lever, Ashby, Workable, atau Recruitee, ditambah situs lowongan remote Himalayas, Jobicy, dan Remote OK. Hanya yang remote dan berumur paling lama 60 hari."],
+  ["Lowongannya dari mana?", `Dari halaman karier perusahaan yang memakai Greenhouse, Lever, Ashby, Workable, atau Recruitee, ditambah situs lowongan remote ${NAMA_BURSA}. Hanya yang remote dan berumur paling lama 60 hari. LinkedIn, Indeed, dan Glassdoor tidak termasuk karena melarang pengambilan otomatis.`],
   ["Apakah Rolecub melamar sendiri?", "Tidak. Rolecub mengisi formulir dan menyiapkan draf, tetapi tombol kirim selalu kamu yang menekan."],
   ["CV dan emailku disimpan di mana?", "Di laptopmu, tidak pernah di server Rolecub. Isi CV dikirim ke Claude saat kamu memakai fitur AI, dan beberapa email terakhir saat kamu meminta draf follow up."],
   ["Apakah fitur AI-nya berbayar?", "Rolecub tidak memungut biaya. Menilai lowongan dan menulis draf bisa lewat aplikasi Claude dengan langgananmu, atau lewat API key Claude yang ditagih Anthropic sesuai pemakaian. Tanpa keduanya, fitur lainnya tetap bisa dipakai."],
@@ -198,7 +199,7 @@ export default function Landing({ gagal }: { gagal: boolean }) {
         <div className="border-t">
           <div className={`${bungkus} flex flex-wrap justify-between gap-x-8 gap-y-2 py-5 text-[13px]`}>
             <p>© 2026 Nawasena Labs</p>
-            <p>Tidak berafiliasi dengan Greenhouse, Lever, Ashby, Workable, Recruitee, Himalayas, Jobicy, Remote OK, atau Google.</p>
+            <p>Tidak berafiliasi dengan Greenhouse, Lever, Ashby, Workable, Recruitee, Himalayas, Jobicy, Remote OK, RemoteJobs.org, Remote First Jobs, atau Google.</p>
           </div>
         </div>
       </footer>

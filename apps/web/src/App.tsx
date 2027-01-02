@@ -1,4 +1,4 @@
-import { type Kriteria, type Lowongan, type Pengguna, type StatusAi, type StatusGmail, type StatusLamar, type StatusPembaruan, TARGET_LAMARAN } from "@rolecub/core";
+import { type Kriteria, type Lowongan, namaSistem, type Pengguna, type StatusAi, type StatusGmail, type StatusLamar, type StatusPembaruan, TARGET_LAMARAN } from "@rolecub/core";
 import { api, Button, cn, Input } from "@rolecub/ui";
 import { Mail, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -77,6 +77,7 @@ export default function App({ akun }: { akun?: Pengguna }) {
   useEffect(() => setBukaKriteria(belumDiatur), [belumDiatur]);
   const [saringan, setSaringan] = useState<Saringan>("semua");
   const [pencarianDipilih, setPencarian] = useState("");
+  const [sumberDipilih, setSumber] = useState("");
   const [cari, setCari] = useState("");
   const [urut, setUrut] = useState<"cv" | "baru">("cv");
   const [bukaCv, setBukaCv] = useState(false);
@@ -91,9 +92,15 @@ export default function App({ akun }: { akun?: Pengguna }) {
   const semuaPencarian = useMemo(() => [...new Set(baris?.flatMap((b) => b.hasil.map((h) => h.pencarian)))].sort(), [baris]);
   // pencariannya bisa sudah dihapus dari kriteria
   const pencarian = semuaPencarian.includes(pencarianDipilih) ? pencarianDipilih : "";
+  const jumlahSumber = useMemo(() => {
+    const jumlah = new Map<string, number>();
+    for (const b of baris ?? []) jumlah.set(namaSistem(b.sistem), (jumlah.get(namaSistem(b.sistem)) ?? 0) + 1);
+    return [...jumlah].sort((a, b) => b[1] - a[1]);
+  }, [baris]);
+  const sumber = jumlahSumber.some(([nama]) => nama === sumberDipilih) ? sumberDipilih : "";
   const kata = cari.trim().toLowerCase();
   // angka di saringan mengikuti pencarian dan kata yang dipilih
-  const dasar = (baris ?? []).filter((b) => (!pencarian || b.hasil.some((h) => h.pencarian === pencarian)) && (!kata || `${b.judul} ${b.perusahaan} ${b.lokasi}`.toLowerCase().includes(kata)));
+  const dasar = (baris ?? []).filter((b) => (!pencarian || b.hasil.some((h) => h.pencarian === pencarian)) && (!sumber || namaSistem(b.sistem) === sumber) && (!kata || `${b.judul} ${b.perusahaan} ${b.lokasi}`.toLowerCase().includes(kata)));
   const adaNilai = !!baris?.some((b) => b.kecocokan);
   const skor = (b: Lowongan) => (urut === "cv" ? (b.kecocokan?.skor ?? -1) : 0);
   // sort stabil: yang skornya sama tetap terbaru dulu
@@ -182,6 +189,16 @@ export default function App({ akun }: { akun?: Pengguna }) {
             </button>
           ))}
         </div>
+        {jumlahSumber.length > 1 && (
+          <select aria-label="Sumber lowongan" className="h-10 max-w-36 shrink-0 rounded-lg border bg-white px-2 text-base font-medium lg:h-9 lg:text-sm" value={sumber} onChange={(e) => setSumber(e.target.value)}>
+            <option value="">Semua sumber</option>
+            {jumlahSumber.map(([nama, jumlah]) => (
+              <option key={nama} value={nama}>
+                {nama} ({jumlah})
+              </option>
+            ))}
+          </select>
+        )}
         {adaNilai && (
           <select aria-label="Urutan" className="h-10 shrink-0 rounded-lg border bg-white px-2 text-base font-medium lg:h-9 lg:text-sm" value={urut} onChange={(e) => setUrut(e.target.value as typeof urut)}>
             <option value="cv">Skor CV</option>

@@ -30,6 +30,7 @@ export class Radar implements Sumber {
   private berjalan = false;
   private kemajuan = "";
   private tersimpan = 0;
+  private kabar: string | null = null;
   private hentikan?: () => void;
 
   constructor(private db: Db, private jalankan: Jalankan, private siarkan: (status: StatusRadar) => void, private kini = Date.now) {}
@@ -43,6 +44,7 @@ export class Radar implements Sumber {
       berjalan: this.berjalan,
       kemajuan: this.kemajuan,
       tersimpan: this.tersimpan,
+      kabar: this.berjalan ? this.kabar : null,
       gagal: this.berjalan ? null : this.baca("gagal"),
       cobaLagi: this.berjalan ? null : iso(this.baca("coba_lagi")),
       berikutnya: new Date(jadwalTerakhir(this.kini()) + HARI).toISOString(),
@@ -77,6 +79,7 @@ export class Radar implements Sumber {
     this.berjalan = true;
     this.kemajuan = "Menyiapkan";
     this.tersimpan = 0;
+    this.kabar = new Date(this.kini()).toISOString();
     this.hentikan = this.jalankan(hari, (pesan) => this.terima(pesan));
     this.siarkan(this.status());
     return this.status();
@@ -84,6 +87,7 @@ export class Radar implements Sumber {
 
   private terima(pesan: PesanRadar) {
     if (!this.berjalan) return;
+    this.kabar = new Date(this.kini()).toISOString();
     if ("kemajuan" in pesan) this.kemajuan = pesan.kemajuan;
     else if ("tersimpan" in pesan) this.tersimpan += pesan.tersimpan;
     else {
