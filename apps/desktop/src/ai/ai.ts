@@ -5,6 +5,7 @@ import { biaya, DAFTAR_MODEL, type Draf, hariIni, type Jawaban, MODEL, type Mode
 import type { z } from "zod";
 import { type Db, setelan, transaksi } from "../db";
 import { Galat } from "../galat";
+import { bacaUsulan } from "../usulan";
 import type { drafSchema, nilaiSchema } from "./aturan";
 import { bacaCv, buatKlien, cobaKunci, type Kontak, nilai, type Percakapan, type Pemakai, pesanGalat, rapikanDraf, rapikanNilai, susul, susun, taksirMasuk, usulkanKriteria } from "./claude";
 import { bacaFormulir } from "./formulir";
@@ -67,6 +68,7 @@ export class Ai {
       aktif,
       utama: aktif && (!adaKunci || !!setelan.baca(this.db, "mcp_utama")),
       terakhir: setelan.baca(this.db, "mcp_terakhir"),
+      usulan: aktif ? bacaUsulan(this.db) : null,
       diminta: diminta.length ? { jumlah: diminta.length, sisa: this.sisaDiminta().length } : null,
     };
   }

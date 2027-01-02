@@ -1,3 +1,5 @@
+import type { Kriteria } from "./kriteria";
+
 /** Model yang bisa dipilih, dari yang termurah. Harga dalam dolar per sejuta token; periksa lagi di halaman harga Claude saat menambah model. */
 export const MODEL = {
   "claude-haiku-5-5": { nama: "Haiku 5.5", ciri: "paling hemat", masuk: 0.1, keluar: 0.5, cache: 0.01 },
@@ -66,7 +68,10 @@ export const MINTA_MAKS = 20;
 export const GAYA_SURAT = { singkat: "Lebih singkat", formal: "Lebih formal", terjemah: "Terjemahkan" } as const;
 export type GayaSurat = keyof typeof GAYA_SURAT;
 /** Tombol yang membuka aplikasi Claude dengan perintah siap kirim. */
-export type MintaClaude = { jenis: "nilai"; lowongan: string[] } | { jenis: "pilih" } | { jenis: "rutin" } | { jenis: "lamar"; id: string } | { jenis: "surat"; id: string; gaya: GayaSurat };
+export type MintaClaude = { jenis: "nilai"; lowongan: string[] } | { jenis: "pilih" } | { jenis: "rutin" } | { jenis: "kriteria" } | { jenis: "lamar"; id: string } | { jenis: "surat"; id: string; gaya: GayaSurat };
+
+/** Usulan dari aplikasi Claude yang menunggu persetujuan pengguna. `hilang` = lowongan yang sekarang tampil dan tidak lagi lolos, `layak` = di antaranya yang skornya tinggi. */
+export type UsulanKriteria = { id: string; kriteria: Kriteria; alasan: string[]; hilang: number; layak: number };
 
 /** Hanya di aplikasi desktop: CV dan API key tidak pernah sampai ke server. */
 export type StatusAi = {
@@ -98,6 +103,7 @@ export type StatusAi = {
     diminta: { jumlah: number; sisa: number } | null;
     /** Yang sudah dikerjakan Claude sejak rutinitas harian dimulai. */
     rutin: { dinilai: number; dibintangi: number; draf: number } | null;
+    usulan: UsulanKriteria | null;
   };
   gagal: { jenis: "nilai" | "draf" | "susulan" | "cv"; id: string; pesan: string }[];
 };

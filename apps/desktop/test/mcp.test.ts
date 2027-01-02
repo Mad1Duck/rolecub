@@ -6,9 +6,12 @@ import path from "node:path";
 import { after, test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { hariIni } from "@rolecub/core";
 import { build } from "esbuild";
 import { Ai } from "../src/ai/ai";
 import { bukaDb, kode } from "../src/db";
+import { buatApp } from "../src/app";
+import { bacaKriteria, terapkanKriteria } from "../src/radar/kriteria";
 import { BERKAS_JALUR } from "../src/mcp/jalur";
 import { ClaudeDesktop, pilihPeluncur } from "../src/mcp/claude-desktop";
 import { Mcp } from "../src/mcp/mcp";
@@ -70,7 +73,7 @@ test("aplikasi Claude: membaca CV dan lowongan, lalu menyimpan nilai dan draf", 
   // mati sampai dinyalakan, tetapi alatnya tetap dikenali
   assert.equal(fs.existsSync(path.join(data, BERKAS_JALUR)), false);
   const alat = (await klien.listTools()).tools;
-  assert.deepEqual(alat.map((a) => a.name), ["baca_cv", "simpan_isi_cv", "daftar_lowongan", "baca_lowongan", "simpan_nilai", "simpan_draf", "simpan_surat", "atur_tahap", "ambil_lowongan", "buka_formulir"]);
+  assert.deepEqual(alat.map((a) => a.name), ["baca_cv", "simpan_isi_cv", "daftar_lowongan", "baca_lowongan", "simpan_nilai", "simpan_draf", "simpan_surat", "atur_tahap", "ambil_lowongan", "buka_formulir", "baca_kriteria", "usulkan_kriteria"]);
   assert.match(klien.getInstructions()!, /dikirim sendiri oleh pengguna/);
   assert.match((await panggil("baca_cv")).teks, /belum terbuka/);
 
@@ -193,6 +196,80 @@ test("aplikasi Claude: membaca CV dan lowongan, lalu menyimpan nilai dan draf", 
   assert.match((await panggil("baca_cv")).teks, /belum terbuka/);
   mcp = buat();
   assert.equal(fs.existsSync(path.join(data, BERKAS_JALUR)), false);
+});
+
+test("usulan kriteria: dititipkan Claude, dan baru berlaku sesudah disetujui pengguna", async () => {
+  await siap;
+  const folder = path.join(data, "usulan");
+  fs.mkdirSync(folder);
+  const db = bukaDb(":memory:");
+  const hari = hariIni();
+  const judul = ["Backend Engineer", "Backend Engineer Salesforce", "Backend Engineer SAP"];
+  const id = judul.map((j, i) => {
+    const link = `https://jobs.lever.co/u/${i}`;
+    db.prepare("INSERT INTO lowongan(link,sistem,papan,judul,lokasi,remote,bentuk,posting,tenggat,isi,pertama,terakhir,id) VALUES(?,'lever',?,?,'Remote, Asia',1,'full-time',?,'','x',?,?,?)").run(link, `pt${i}`, j, hari, hari, hari, kode(link));
+    return kode(link);
+  });
+  const pencarian = { nama: "Engineer", judul: ["backend engineer"], judul_dikecualikan: ["intern"], bentuk: ["full-time" as const], menerima: ["asia"], umur_maksimal_hari: 30 };
+  const lama = { pencarian: [pencarian], abaikan_perusahaan: ["Foo, Inc"] };
+  const sumber = { status: () => ({ berjalan: false }), simpanKriteria: async (k: any) => terapkanKriteria(db, k, hari) } as any;
+  const ai = new Ai(db, { kunci: async () => assert.fail(), buka: async () => assert.fail() }, () => {});
+  const tautan: string[] = [];
+  const mcp = new Mcp({ db, ai, sumber, data: folder, pasangan: () => "x", tampilkan: () => {}, bukaTautan: async (a) => void tautan.push(new URL(a).searchParams.get("q")!), claude: { daftarkan: () => true, hapus: () => {} }, formulir: {} as any });
+  beres.push(() => mcp.tutup());
+  const app = buatApp({ db, sumber, ai, mcp } as any);
+  const minta = async (method: string, alamat: string, isi?: object) => {
+    const h = await app.request(`/api/v1${alamat}`, { method, headers: { "content-type": "application/json" }, body: isi && JSON.stringify(isi) });
+    return { status: h.status, data: (await h.json()) as any };
+  };
+  mcp.atur(true);
+  const klien = new Client({ name: "uji", version: "1" });
+  await klien.connect(new StdioClientTransport({ command: process.execPath, args: [jembatan], env: { ...(process.env as Record<string, string>), ROLECUB_DATA: folder } }));
+  beres.push(() => klien.close());
+  const panggil = async (name: string, isi: object = {}) => {
+    const h = (await klien.callTool({ name, arguments: { ...isi } })) as any;
+    return { galat: !!h.isError, teks: h.content[0].text as string };
+  };
+
+  assert.match((await panggil("baca_kriteria")).teks, /belum diisi/);
+  await minta("PUT", "/kriteria", lama);
+  ai.simpanCv("cv.pdf", pdf("Backend"));
+  assert.match((await minta("POST", "/ai/sambungan/minta", { jenis: "kriteria" })).data.error.message, /Nilai dulu/);
+  ai.simpanNilai(ai.cv()!.versi, id.map((x, i) => ({ id: x, skor: [90, 20, 65][i]!, ringkas: "r", kuat: [], kurang: [] })));
+  assert.equal((await minta("POST", "/ai/sambungan/minta", { jenis: "kriteria" })).status, 200);
+  assert.match(tautan.at(-1)!, /usulkan perubahan kriteria/);
+
+  const baca = (await panggil("baca_kriteria")).teks;
+  assert.match(baca, /3 lowongan tampil, 3 sudah dinilai/);
+  const versi_kriteria = baca.match(/versi_kriteria: (\w+)/)![1]!;
+  const usul = (hindari: string[], lain = {}) => ({ versi_kriteria, pencarian: [{ ...pencarian, judul_dikecualikan: ["intern", ...hindari] }], abaikan_perusahaan: ["Foo, Inc"], alasan: ["Skornya rendah."], ...lain });
+  assert.match((await panggil("usulkan_kriteria", usul([]))).teks, /sama dengan kriteria sekarang/);
+  assert.match((await panggil("usulkan_kriteria", usul(["sap"], { versi_kriteria: "lama" }))).teks, /sudah berubah/);
+  assert.equal((await panggil("usulkan_kriteria", usul([], { pencarian: [] }))).galat, true);
+  assert.match((await panggil("usulkan_kriteria", usul(["salesforce"]))).teks, /belum berlaku\. 1 lowongan/);
+  const pertama = ai.status().sambungan.usulan!;
+  assert.deepEqual([pertama.hilang, pertama.layak], [1, 0]);
+  assert.match((await panggil("usulkan_kriteria", usul(["salesforce, SAP", "sap"]))).teks, /2 lowongan[\s\S]*termasuk 1/);
+  const kedua = ai.status().sambungan.usulan!;
+  assert.deepEqual(kedua.kriteria.pencarian[0]!.judul_dikecualikan, ["intern", "salesforce", "SAP"]);
+  assert.deepEqual(bacaKriteria(db), lama, "belum berlaku");
+
+  // yang disetujui harus yang dilihat, dan yang ditolak tidak mengubah apa pun
+  assert.equal((await minta("PUT", `/ai/usulan/${pertama.id}`)).status, 409);
+  assert.equal((await minta("DELETE", `/ai/usulan/${kedua.id}`)).data.sambungan.usulan, null);
+  assert.deepEqual(bacaKriteria(db), lama);
+  await panggil("usulkan_kriteria", usul(["salesforce"]));
+  assert.equal((await minta("PUT", `/ai/usulan/${ai.status().sambungan.usulan!.id}`)).data.sambungan.usulan, null);
+  assert.deepEqual(bacaKriteria(db)!.pencarian[0]!.judul_dikecualikan, ["intern", "salesforce"]);
+  assert.equal((db.prepare("SELECT count(*) n FROM hasil").get() as any).n, 2);
+
+  // kriteria yang diubah sendiri membatalkan usulan yang menunggu
+  const lagi = (await panggil("baca_kriteria")).teks.match(/versi_kriteria: (\w+)/)![1]!;
+  assert.equal((await panggil("usulkan_kriteria", usul(["sap"], { versi_kriteria: lagi }))).galat, false);
+  const basi = ai.status().sambungan.usulan!.id;
+  await minta("PUT", "/kriteria", lama);
+  assert.equal(ai.status().sambungan.usulan, null);
+  assert.equal((await minta("PUT", `/ai/usulan/${basi}`)).status, 409);
 });
 
 test("pengaturan aplikasi Claude: hanya bagian Rolecub yang berubah", () => {

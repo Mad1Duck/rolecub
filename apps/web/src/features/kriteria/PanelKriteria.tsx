@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { Galat } from "@/components";
 import { Panel } from "@/components/Panel";
 import { useKerja } from "@/useLoad";
+import { MintaUsulan, Usulan } from "./Usulan";
 
 const NAMA_BENTUK: Record<Bentuk, string> = { "full-time": "Full-time", "part-time": "Part-time", kontrak: "Kontrak", magang: "Magang" };
 const WILAYAH = "indonesia, apac, asia, asia pacific, global, globally, worldwide, anywhere";
@@ -40,6 +41,8 @@ function IsiAi({ isi, onUbah, ai, onCv, sibuk, setSibuk }: { isi: Isian; onUbah:
   const [permintaan, setPermintaan] = useState("");
   const [sebelum, setSebelum] = useState<Isian>();
   const { galat, jalankan } = useKerja();
+  // lewat aplikasi Claude usulannya untuk semua pencarian sekaligus, lihat MintaUsulan
+  if (!ai.siap && ai.sambungan.aktif) return null;
   if (!ai.siap)
     return (
       <div className="flex items-center justify-between gap-3 rounded-xl bg-surface p-4">
@@ -118,12 +121,14 @@ function Satu({ isi, onUbah, onHapus, ai, onCv, sibuk, setSibuk }: { isi: Isian;
 }
 
 /** `kriteria` null = belum pernah diisi. `ai` hanya ada di aplikasi desktop. */
-export function PanelKriteria({ kriteria, ai, onCv, onTersimpan, onTutup }: { kriteria: Kriteria | null; onTersimpan: () => void; onTutup: () => void } & BantuanAi) {
+export function PanelKriteria({ kriteria, ai, onAi, onCv, onTersimpan, onTutup }: { kriteria: Kriteria | null; onAi: (ai: StatusAi) => void; onTersimpan: () => void; onTutup: () => void } & BantuanAi) {
   const [mengisi, setMengisi] = useState(false);
   const [awal] = useState(() => ({ daftar: kriteria ? kriteria.pencarian.map(keIsian) : [keIsian()], abaikan: gabung(kriteria?.abaikan_perusahaan ?? []) }));
   const [daftar, setDaftar] = useState(awal.daftar);
   const [abaikan, setAbaikan] = useState(awal.abaikan);
+  const [disesuaikan, setDisesuaikan] = useState("");
   const { sibuk, galat, jalankan } = useKerja();
+  const usulan = ai?.sambungan.usulan;
   const berubah = daftar !== awal.daftar || abaikan !== awal.abaikan;
 
   const simpan = async () => {
@@ -135,6 +140,23 @@ export function PanelKriteria({ kriteria, ai, onCv, onTersimpan, onTutup }: { kr
 
   return (
     <Panel judul="Kriteria pencarian" onTutup={() => (!berubah || confirm("Perubahan belum disimpan. Tutup saja?")) && onTutup()}>
+      {usulan && kriteria && usulan.id !== disesuaikan ? (
+        <Usulan
+          usulan={usulan}
+          kriteria={kriteria}
+          onUbah={onAi}
+          onSetuju={() => (onTersimpan(), onTutup())}
+          onSesuaikan={() => {
+            if (berubah && !confirm("Perubahan yang belum disimpan akan diganti dengan usulan Claude. Lanjutkan?")) return;
+            setDaftar(usulan.kriteria.pencarian.map(keIsian));
+            setAbaikan(gabung(usulan.kriteria.abaikan_perusahaan));
+            setDisesuaikan(usulan.id);
+          }}
+        />
+      ) : (
+        kriteria && ai?.sambungan.utama && ai.cv && !disesuaikan && <MintaUsulan onUbah={onAi} />
+      )}
+      {disesuaikan && <p role="status" className="text-muted">Usulan Claude sudah diisikan di bawah. Ubah seperlunya, lalu simpan.</p>}
       <form className="flex flex-col gap-5" onSubmit={(e) => (e.preventDefault(), void simpan())}>
         {daftar.map((isi) => (
           <Satu

@@ -151,6 +151,12 @@ export default function App({ akun }: { akun?: Pengguna }) {
           <Button variant="outline" onClick={() => void attempt(() => api("/pembaruan"))}>Mulai ulang</Button>
         </div>
       )}
+      {ai?.sambungan.usulan && (
+        <div role="status" className="mx-5 mt-3 flex min-h-13 items-center justify-between gap-3 rounded-xl bg-accent-soft py-2 pr-2 pl-4 lg:mx-0 lg:mt-1 lg:mb-2">
+          <p>Claude mengusulkan perubahan kriteria.</p>
+          <Button variant="outline" disabled={!atur} onClick={() => setBukaKriteria(true)}>Periksa</Button>
+        </div>
+      )}
       <div className="z-10 flex flex-col gap-2 border-b bg-white px-5 py-3 lg:sticky lg:top-14 lg:h-14 lg:flex-row lg:items-center lg:gap-10 lg:px-0 lg:py-0">
         <div className="flex gap-2 lg:w-88 lg:shrink-0 lg:pr-3">
           <Input type="search" className="flex-1" maxLength={100} aria-label="Cari judul, perusahaan, atau lokasi" placeholder="Cari" value={cari} onChange={(e) => setCari(e.target.value)} />
@@ -218,7 +224,7 @@ export default function App({ akun }: { akun?: Pengguna }) {
         </PanelBawah>
       )}
       {desktop && <Formulir baris={baris} simpan={simpan} />}
-      {bukaKriteria && atur && <PanelKriteria kriteria={atur.kriteria} ai={ai} onCv={() => setBukaCv(true)} onTersimpan={segarkan} onTutup={() => setBukaKriteria(false)} />}
+      {bukaKriteria && atur && <PanelKriteria kriteria={atur.kriteria} ai={ai} onAi={setAi} onCv={() => setBukaCv(true)} onTersimpan={segarkan} onTutup={() => setBukaKriteria(false)} />}
       {bukaEmail && gmail && <PanelGmail gmail={gmail} onUbah={setGmail} onTutup={() => setBukaEmail(false)} />}
       {bukaCv && ai && <PanelCv ai={ai} onUbah={setAi} onTutup={() => setBukaCv(false)} />}
     </div>

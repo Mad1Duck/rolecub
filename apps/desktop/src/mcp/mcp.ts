@@ -11,7 +11,9 @@ import { bacaFormulir } from "../ai/formulir";
 import { type Db, setelan } from "../db";
 import { Galat } from "../galat";
 import { daftar, detail, simpanLamaran } from "../lowongan";
+import { bacaKriteria } from "../radar/kriteria";
 import type { Sumber } from "../radar/radar";
+import { SKOR_LAYAK, titipUsulan, versiKriteria } from "../usulan";
 import type { ClaudeDesktop } from "./claude-desktop";
 import { daftarAlat, type NamaAlat, SKEMA } from "./alat";
 import { BERKAS_JALUR, type Jalur, type Jawaban, type Permintaan } from "./jalur";
@@ -21,7 +23,9 @@ const MAKS = 1024 * 1024;
 /** Lebih pendek dari batas di jembatan.ts. */
 const TUNGGU = 45_000;
 /** Rutinitas harian: yang dinilai, lalu yang dibintangi dan dibuatkan draf. */
-const RUTIN = { nilai: MINTA_MAKS, bintang: 3, skor: 60 };
+const RUTIN = { nilai: MINTA_MAKS, bintang: 3, skor: SKOR_LAYAK };
+/** Contoh lowongan per kelompok di baca_kriteria. */
+const CONTOH = 30;
 const GAYA: Record<GayaSurat, string> = {
   singkat: "jadi lebih singkat, sekitar 100 kata",
   formal: "jadi lebih formal",
@@ -80,6 +84,10 @@ export class Mcp {
     if (!this.p.ai.cv()) throw new Galat(409, "Unggah CV dulu");
     const lowongan = isi.jenis === "nilai" ? [...new Set(isi.lowongan)] : [];
     for (const id of "id" in isi ? [isi.id] : lowongan) detail(this.p.db, id);
+    if (isi.jenis === "kriteria") {
+      if (!bacaKriteria(this.p.db)) throw new Galat(409, "Isi kriteria pencarian dulu");
+      if (!daftar(this.p.db).some((l) => l.kecocokan && !l.kecocokan.usang)) throw new Galat(409, "Nilai dulu beberapa lowongan, supaya usulannya punya dasar");
+    }
     await this.p.bukaTautan(`claude://claude.ai/new?q=${encodeURIComponent(this.perintah(isi))}`);
     if (isi.jenis === "nilai" || isi.jenis === "rutin") {
       this.rutin = { dinilai: new Set(), dibintangi: new Set(), draf: new Set() };
@@ -104,6 +112,7 @@ export class Mcp {
   private perintah(isi: MintaClaude): string {
     if (isi.jenis === "nilai") return `Nilai ${isi.lowongan.length} lowongan yang kuminta di Rolecub dengan CV-ku, sampai habis. Simpan nilainya, lalu cukup ringkas hasilnya.`;
     if (isi.jenis === "pilih") return "Dari lowongan yang sudah dinilai di Rolecub, mana 3 yang paling layak kulamar, dan kenapa?";
+    if (isi.jenis === "kriteria") return "Baca CV, kriteria pencarian, dan nilai lowonganku di Rolecub, lalu usulkan perubahan kriteria supaya lowongan yang masuk makin cocok. Titipkan usulannya di Rolecub, dan jelaskan singkat alasannya.";
     if (isi.jenis === "rutin")
       return `Jalankan rutinitas harianku di Rolecub: (1) Ambil lowongan terbaru. (2) Nilai paling banyak ${RUTIN.nilai} lowongan yang belum dinilai, terbaru dulu. (3) Beri bintang paling banyak ${RUTIN.bintang} lowongan dengan skor tertinggi yang belum dibintangi, asal skornya minimal ${RUTIN.skor}. (4) Siapkan draf untuk yang baru dibintangi. Jangan buka formulirnya. Terakhir, ringkas hasilnya dan sebutkan apa yang perlu kujawab sendiri.`;
     const ada = !!this.p.ai.draf(isi.id);
@@ -296,6 +305,25 @@ export class Mcp {
       if (s.keadaan === "gagal") throw new Galat(503, `${s.pesan} Alamat lowongannya: ${l.link}`);
       const kosong = s.kosong.length ? `\nKolom wajib yang masih kosong:\n${s.kosong.map((k) => `- ${k}`).join("\n")}` : "";
       return `Formulir ${l.judul} terbuka di Rolecub${s.keadaan === "memuat" ? " dan masih dimuat" : `, ${s.terisi} kolom terisi`}. Lamarannya belum dikirim: minta pengguna memeriksa lalu menekan Kirim di sana.${s.pesan ? `\n${s.pesan}` : ""}${kosong}`;
+    },
+
+    baca_kriteria: () => {
+      const { db } = this.p;
+      const kriteria = bacaKriteria(db);
+      if (!kriteria) throw new Galat(404, "Kriterianya belum diisi. Minta pengguna mengisinya di Rolecub.");
+      const semua = daftar(db);
+      const dinilai = semua.filter((l) => l.kecocokan && !l.kecocokan.usang).sort((a, b) => b.kecocokan!.skor - a.kecocokan!.skor);
+      const belum = semua.filter((l) => !l.kecocokan || l.kecocokan.usang);
+      const baris = (isi: Lowongan[]) =>
+        isi.map((l) => JSON.stringify({ judul: l.judul, perusahaan: l.perusahaan, lokasi: l.lokasi, pencarian: l.hasil.map((h) => h.pencarian), skor: l.kecocokan && !l.kecocokan.usang ? l.kecocokan.skor : undefined, alasan_skor: l.kecocokan && !l.kecocokan.usang ? l.kecocokan.ringkas : undefined, tahap: l.lamaran?.tahap })).join("\n") || "(tidak ada)";
+      const tinggi = dinilai.slice(0, CONTOH);
+      const bagian = (nama: string, isi: Lowongan[]) => `<lowongan kelompok="${nama}">\n${baris(isi)}\n</lowongan>`;
+      return `versi_kriteria: ${versiKriteria(kriteria)}\n\n<kriteria>\n${JSON.stringify(kriteria)}\n</kriteria>\n\n${semua.length} lowongan tampil, ${dinilai.length} sudah dinilai.\n\n${bagian("skor tertinggi", tinggi)}\n\n${bagian("skor terendah", dinilai.slice(tinggi.length).slice(-CONTOH))}\n\n${bagian("belum dinilai", belum.slice(0, CONTOH))}`;
+    },
+
+    usulkan_kriteria: ({ versi_kriteria, alasan, ...kriteria }) => {
+      const { hilang, layak } = titipUsulan(this.p.db, versi_kriteria, kriteria, alasan);
+      return `Usulan dititipkan di Rolecub, belum berlaku. ${hilang} lowongan yang sekarang tampil tidak akan lolos lagi${layak ? `, termasuk ${layak} yang skornya minimal ${SKOR_LAYAK}. Pertimbangkan untuk memperbaiki usulannya` : ""}. Minta pengguna memeriksa dan menyetujuinya di panel Kriteria.`;
     },
   };
 }

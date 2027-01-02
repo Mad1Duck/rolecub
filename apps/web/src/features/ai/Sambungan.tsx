@@ -73,7 +73,7 @@ export function Sambungan({ ai, sibuk, jalankan }: { ai: StatusAi; sibuk: boolea
           <div className="mt-2 text-[15px] leading-normal"><PasangManual /></div>
         </details>
       )}
-      {aktif && <p className="text-[13px] text-muted">Rolecub harus tetap terbuka. Claude bisa membaca CV dan lowonganmu, menyimpan nilai dan draf, memberi bintang, mengubah tahap, dan membuka formulirnya di sini. Ia tidak bisa membaca emailmu, menghapus data, atau mengirim lamaran.</p>}
+      {aktif && <p className="text-[13px] text-muted">Rolecub harus tetap terbuka. Claude bisa membaca CV dan lowonganmu, menyimpan nilai dan draf, memberi bintang, mengubah tahap, mengusulkan kriteria, dan membuka formulirnya di sini. Kriteria baru berlaku setelah kamu setujui. Ia tidak bisa membaca emailmu, menghapus data, atau mengirim lamaran.</p>}
     </section>
   );
 }

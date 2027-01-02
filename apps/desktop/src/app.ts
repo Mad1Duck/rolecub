@@ -13,6 +13,7 @@ import type { Pembaruan } from "./pembaruan";
 import { daftar, detail, hapusLamaran, simpanLamaran } from "./lowongan";
 import { bacaKriteria } from "./radar/kriteria";
 import type { Sumber } from "./radar/radar";
+import { hapusUsulan, pastikanUsulan } from "./usulan";
 
 export type Lamar = { status: () => StatusLamar; buka: (id: string) => Promise<void>; isiUlang: () => Promise<void>; tutup: () => void };
 
@@ -32,6 +33,7 @@ const mintaSchema = z.discriminatedUnion("jenis", [
   z.object({ jenis: z.literal("nilai"), lowongan: z.array(z.string()).min(1).max(MINTA_MAKS) }),
   z.object({ jenis: z.literal("pilih") }),
   z.object({ jenis: z.literal("rutin") }),
+  z.object({ jenis: z.literal("kriteria") }),
   z.object({ jenis: z.literal("lamar"), id: z.string() }),
   z.object({ jenis: z.literal("surat"), id: z.string(), gaya: z.enum(["singkat", "formal", "terjemah"]) }),
 ]);
@@ -71,6 +73,8 @@ export function buatApp({ db, sumber, ai, mcp, lamar, gmail, akun, pembaruan }: 
   app.get("/kriteria", (c) => c.json({ kriteria: bacaKriteria(db) }));
   app.put("/kriteria", async (c) => {
     await sumber.simpanKriteria(await badan(c, kriteriaSchema));
+    // usulan untuk kriteria yang lama tidak berlaku lagi
+    ai.kabari();
     return c.json({ kriteria: bacaKriteria(db) });
   });
 
@@ -122,6 +126,18 @@ export function buatApp({ db, sumber, ai, mcp, lamar, gmail, akun, pembaruan }: 
   app.post("/ai/sambungan/minta", async (c) => c.json(await mcp.minta(await badan(c, mintaSchema))));
   app.delete("/ai/sambungan/minta", (c) => c.json(mcp.batal()));
   app.post("/ai/sambungan/berkas", (c) => (mcp.tampilkan(), c.body(null, 204)));
+
+  // satu-satunya jalan usulan Claude berlaku; tidak ada alat MCP yang sampai ke sini
+  app.put("/ai/usulan/:id", async (c) => {
+    await sumber.simpanKriteria(pastikanUsulan(db, id(c)).kriteria);
+    hapusUsulan(db);
+    return c.json(ai.kabari());
+  });
+  app.delete("/ai/usulan/:id", (c) => {
+    pastikanUsulan(db, id(c));
+    hapusUsulan(db);
+    return c.json(ai.kabari());
+  });
 
   app.post("/ai/susulan/:id", (c) => c.json(ai.susul(id(c)), 202));
   app.put("/ai/susulan/:id", async (c) => (ai.ubahSusulan(id(c), await badan(c, susulanSchema)), c.body(null, 204)));

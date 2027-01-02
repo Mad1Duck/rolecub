@@ -6,7 +6,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { BENTUK, type Jawaban, type Model, type Pencarian, type Pertanyaan, SALDO_HABIS, type Token, UMUR_MAKS } from "@rolecub/core";
 import { z } from "zod";
-import { BACA, DASAR, DRAF, drafSchema, kontakSchema, NILAI, nilaiSchema } from "./aturan";
+import { BACA, COCOK, DASAR, DRAF, drafSchema, kontakSchema, NILAI, nilaiSchema } from "./aturan";
 
 /** `catat` menerima token yang terpakai, juga saat jawabannya akhirnya tidak bisa dipakai. */
 export type Pemakai = { klien: Anthropic; model: Model; catat: (token: Token) => void };
@@ -36,7 +36,7 @@ const KRITERIA = `Susun kriteria untuk mencari lowongan remote yang judul dan lo
 
 <permintaan> ditulis pelamar dan paling menentukan. Kalau kosong, tentukan dari CV: pekerjaan yang paling sesuai dengan pengalaman terakhirnya. <sekarang> adalah isi kolomnya saat ini: ubah seperlunya kalau permintaannya melanjutkan isi itu, dan ganti kalau pekerjaannya lain.
 
-Cara mencocokkan: satu entri cocok kalau semua katanya muncul berurutan sebagai kata utuh, tanpa membedakan huruf besar dan tanda baca. "backend" tidak cocok dengan "back end", dan "designer" cocok dengan semua judul yang memuat kata itu.
+${COCOK}
 
 - nama: 1-3 kata, sebutan singkat pencarian ini.
 - judul: 4-15 judul pekerjaan bahasa Inggris yang lazim, huruf kecil. Sertakan ragam penulisannya, misalnya "full stack", "fullstack". Jangan sertakan tingkat senioritas, dan jangan memakai satu kata yang terlalu umum seperti "engineer".
