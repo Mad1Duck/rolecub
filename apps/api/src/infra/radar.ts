@@ -1,5 +1,5 @@
 /** Bentuk keluaran `radar.py --json` dan cara menyimpannya ke Postgres. */
-import { linkAman } from "@rolecub/core";
+import { linkAman, type RincianRadar } from "@rolecub/core";
 import { and, lt, notExists, sql, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Db, Tx } from "@app/config/tokens";
@@ -27,9 +27,16 @@ const barisSchema = z.object({
 });
 export type Baris = z.infer<typeof barisSchema>;
 
+const jumlah = z.number().int().nonnegative();
+const rincianSchema = z.object({
+  sumber: z.array(z.object({ sistem: z.string(), keadaan: z.enum(["menunggu", "jalan", "selesai", "gagal"]), lowongan: jumlah, perusahaan: jumlah.optional() })),
+  perusahaan: z.object({ selesai: jumlah, total: jumlah }),
+  terbaru: z.array(z.object({ sistem: z.string(), papan: z.string(), lowongan: jumlah })),
+}) satisfies z.ZodType<RincianRadar>;
+
 /** Satu baris keluaran radar.py. `akhir` = semuanya sekali lagi, sebelum `selesai`. */
 export const keluaranSchema = z.union([
-  z.object({ kemajuan: z.string() }),
+  z.object({ kemajuan: z.string(), rincian: rincianSchema.optional() }),
   z.object({ hasil: z.array(barisSchema) }),
   z.object({ akhir: z.array(barisSchema) }),
   z.object({ selesai: z.object({ hari: z.iso.date() }) }),

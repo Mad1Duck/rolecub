@@ -1,10 +1,11 @@
 /** Berjalan di proses terpisah (utilityProcess), supaya jendelanya tidak tersendat selagi mengambil lowongan. */
 import path from "node:path";
+import type { RincianRadar } from "@rolecub/core";
 import { bukaDb } from "../db";
 import { bacaKriteria } from "./kriteria";
 import { Pengambil } from "./pengambil";
 
-export type PesanRadar = { kemajuan: string } | { tersimpan: number } | { selesai: true; catatan: string[] } | { gagal: string };
+export type PesanRadar = { kemajuan: string; rincian?: RincianRadar } | { tersimpan: number } | { selesai: true; catatan: string[] } | { gagal: string };
 
 const kirim = (pesan: PesanRadar) => process.parentPort.postMessage(pesan);
 

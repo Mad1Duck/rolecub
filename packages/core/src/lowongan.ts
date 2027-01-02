@@ -32,6 +32,9 @@ export type Lowongan = {
 };
 export type DetailLowongan = Lowongan & { isi: string; pertama: string; terakhir: string };
 
+export type SumberDiambil = { sistem: string; keadaan: "menunggu" | "jalan" | "selesai" | "gagal"; /** Yang dibaca, sebelum disaring. */ lowongan: number; /** Hanya untuk halaman karier perusahaan. */ perusahaan?: number };
+/** Apa saja yang diambil. `terbaru` = halaman karier perusahaan yang baru saja dibaca. */
+export type RincianRadar = { sumber: SumberDiambil[]; perusahaan: { selesai: number; total: number }; terbaru: { sistem: string; papan: string; lowongan: number }[] };
 export type StatusRadar = {
   berjalan: boolean;
   /** Kalimat kemajuan selama berjalan. */
@@ -40,6 +43,8 @@ export type StatusRadar = {
   tersimpan: number;
   /** Waktu (ISO) kemajuan terakhir selama berjalan. Kalau sudah lama, pengambilannya macet. */
   kabar?: string | null;
+  /** Dari pengambilan yang berjalan, atau yang terakhir. */
+  rincian?: RincianRadar | null;
   /** Pesan kegagalan terakhir, kalau belum ada yang sukses sesudahnya. */
   gagal: string | null;
   /** Waktu (ISO) percobaan ulang, jadwal berikutnya, dan pengambilan sukses terakhir. */

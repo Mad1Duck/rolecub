@@ -90,6 +90,16 @@ class Cicil(unittest.TestCase):
         hasil = next(k["hasil"] for k in laporan if "hasil" in k)
         self.assertEqual({(b["perusahaan"], b["sistem"], b["lokasi"], b["bentuk"], b["posting"], b["isi"]) for b in hasil}, {(p, "himalayas", "Worldwide", "full-time", "2026-12-31", "Isi") for p in ("Acme", "Lain")})
         self.assertEqual({(r["sistem"], r["status"], r["jumlah"]) for r in self.db.execute("SELECT * FROM papan WHERE sistem IN ('himalayas','remoteok')")}, {("himalayas", "ok", 2), ("remoteok", "ok", 1)})
+        rincian = [k["rincian"] for k in laporan if "rincian" in k]
+        keadaan = lambda r: {s["sistem"]: (s["keadaan"], s["lowongan"]) for s in r["sumber"] if "perusahaan" not in s}
+        self.assertEqual(keadaan(rincian[0]), {"himalayas": ("menunggu", 0), "remoteok": ("menunggu", 0)})
+        self.assertIn({"himalayas": ("jalan", 2), "remoteok": ("menunggu", 0)}, [keadaan(r) for r in rincian])
+        self.assertIn(("gagal", 1), [keadaan(r)["remoteok"] for r in rincian])
+        self.assertEqual(keadaan(rincian[-1]), {"himalayas": ("selesai", 2), "remoteok": ("selesai", 1)})
+        ashby = next(s for s in rincian[-1]["sumber"] if s["sistem"] == "ashby")
+        self.assertEqual(rincian[-1]["perusahaan"], {"selesai": min(ashby["perusahaan"], 40), "total": 40})
+        self.assertGreater(ashby["perusahaan"], 0)
+        self.assertEqual(rincian[-1]["terbaru"][0]["sistem"], "ashby")
 
     def test_halaman_situs_lowongan(self):
         alamat = []

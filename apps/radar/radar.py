@@ -302,7 +302,7 @@ def baris_remote(atur, lowongan, hari):
 
 class Pengambil:
     def __init__(self, db, atur, hari, lapor, pilih=baris_hasil, tambahan=()):
-        """`lapor` menerima satu dict: {"kemajuan": teks} atau {"hasil": [baris]}. `tambahan` = papan yang selalu diambil, di luar sampel."""
+        """`lapor` menerima satu dict: {"kemajuan": teks, "rincian": {...}} atau {"hasil": [baris]}. `tambahan` = papan yang selalu diambil, di luar sampel."""
         self.db, self.atur, self.u, self.hari, self.lapor = db, atur, atur["umum"], hari, lapor
         self.pilih = pilih
         self.tambahan = [(s, p) for s, p in tambahan if s in API and hari < BERAKHIR.get(s, "9999")]
@@ -310,6 +310,28 @@ class Pengambil:
         self.sudah = {(r["sistem"], r["papan"]): r["jumlah"] for r in db.execute("SELECT * FROM papan WHERE hari=? AND status IN ('ok','404')", (hari,))}
         self.beruntun_gagal = 0
         self.dicoba = set()   # yang gagal dicoba sekali lagi di tahap akhir, bukan terus-menerus
+        self.bursa_kini = None   # (sistem, jumlah) situs yang sedang dibaca
+        self.terbaru = []
+
+    def kemajuan(self, teks):
+        self.lapor({"kemajuan": teks, "rincian": self.rincian()})
+
+    def rincian(self):
+        """Keadaan tiap sumber, untuk ditampilkan. Bentuknya RincianRadar di packages/core."""
+        papan_hari = {r["sistem"]: r for r in self.db.execute("SELECT sistem, max(status) status, sum(jumlah > 0) isi, sum(jumlah) lowongan FROM papan WHERE hari=? GROUP BY sistem", (self.hari,))}
+        sumber = []
+        for s in BURSA:
+            if s in self.u["sumber"]:
+                r, kini = papan_hari.get(s), self.bursa_kini if self.bursa_kini and self.bursa_kini[0] == s else None
+                sumber.append({"sistem": s, "keadaan": "jalan" if kini else "menunggu" if not r else "selesai" if r["status"] == "ok" else "gagal", "lowongan": kini[1] if kini else r["lowongan"] if r else 0})
+        isi = 0
+        for s in API:
+            r = papan_hari.get(s)
+            if r or (s in self.u["sumber"] and self.hari < BERAKHIR.get(s, "9999")):
+                isi += r["isi"] if r else 0
+                sumber.append({"sistem": s, "keadaan": "menunggu" if not r else "jalan", "lowongan": r["lowongan"] if r else 0, "perusahaan": r["isi"] if r else 0})
+        total = self.u["jumlah_papan"]
+        return {"sumber": sumber, "perusahaan": {"selesai": min(isi, total), "total": total}, "terbaru": self.terbaru}
 
     def blok(self, tugas):
         """Ambil sampai 60 papan, simpan, lalu laporkan yang lolos saringan."""
@@ -321,6 +343,7 @@ class Pengambil:
             if status in ("ok", "404"):
                 self.sudah[s, p] = len(lowongan)
         self.db.commit()
+        self.terbaru = [{"sistem": s, "papan": p, "lowongan": len(lowongan)} for s, p, _, lowongan in jawaban if lowongan][-6:] or self.terbaru
         berhasil = any(status in ("ok", "404") for _, _, status, _ in jawaban)
         self.beruntun_gagal = 0 if berhasil else self.beruntun_gagal + 1
         if self.beruntun_gagal == 3:
@@ -339,14 +362,17 @@ class Pengambil:
         for s in BURSA:
             if s not in self.u["sumber"] or (s, s) in self.sudah:
                 continue
-            self.lapor({"kemajuan": f"Mengambil lowongan dari {BURSA[s]}"})
             jumlah, status = 0, "ok"
+            self.bursa_kini = (s, 0)
+            self.kemajuan(f"Mengambil lowongan dari {BURSA[s]}")
             try:
                 for mentah in bursa.halaman(s):
                     lowongan = [rapikan(s, s, x) for x in mentah]
                     simpan(self.db, s, s, "sebagian", lowongan, self.hari)
                     self.db.commit()
                     jumlah += len(lowongan)
+                    self.bursa_kini = (s, jumlah)
+                    self.kemajuan(f"Mengambil lowongan dari {BURSA[s]}")
                     link = list({b["link"] for b in lowongan})
                     baru = [dict(r) for r in self.db.execute(f"SELECT * FROM lowongan WHERE link IN ({','.join('?' * len(link))})", link)]
                     if hasil := self.pilih(self.atur, baru, self.hari):
@@ -356,6 +382,7 @@ class Pengambil:
                 status = f"HTTP {e.code}"
             except (*GALAT, TypeError, AttributeError) as e:
                 status = type(e).__name__
+            self.bursa_kini = None
             if status != "ok":
                 print(f"{s}: {status} sesudah {jumlah} lowongan", file=sys.stderr)
             self.db.execute("INSERT OR REPLACE INTO papan VALUES(?,?,?,?,?)", (s, s, self.hari, status, jumlah))
@@ -375,7 +402,7 @@ class Pengambil:
             self.mendata(selesai, total)
 
     def mendata(self, selesai, total):
-        self.lapor({"kemajuan": f"Mendata perusahaan: {selesai} dari {total} halaman · {len(self.sudah)} perusahaan sudah diperiksa"})
+        self.kemajuan(f"Mendata perusahaan: {selesai} dari {total} halaman · {len(self.sudah)} perusahaan sudah diperiksa")
 
     def jalan(self):
         gagal, halaman = [], queue.Queue()
@@ -389,7 +416,7 @@ class Pengambil:
             finally:
                 halaman.put(None)
 
-        self.lapor({"kemajuan": "Menyiapkan daftar perusahaan"})
+        self.kemajuan("Menyiapkan daftar perusahaan")
         self.ambil_tambahan()
         self.ambil_bursa()
         threading.Thread(target=unduh_indeks, daemon=True).start()
@@ -401,7 +428,7 @@ class Pengambil:
                 x = halaman.get(block=not cadangan)
             except queue.Empty:
                 self.blok(cadangan)
-                self.lapor({"kemajuan": f"Mendata perusahaan · {len(self.sudah)} perusahaan sudah diperiksa"})
+                self.kemajuan(f"Mendata perusahaan · {len(self.sudah)} perusahaan sudah diperiksa")
                 continue
             if x is None:
                 break
@@ -416,7 +443,7 @@ class Pengambil:
                 self.blok(tugas)
             isi += sum(self.sudah.get(t, 0) > 0 for t in blok)
             i += 60
-            self.lapor({"kemajuan": f"Mengambil lowongan: {min(isi, target)} dari {target} perusahaan"})
+            self.kemajuan(f"Mengambil lowongan: {min(isi, target)} dari {target} perusahaan")
         # yang tadi gagal dicoba sekali lagi
         self.ambil_tambahan()
         self.ambil_bursa()
@@ -424,6 +451,7 @@ class Pengambil:
         rusak = sum(n.values()) - n["ok"] - n["404"]
         if n["ok"] <= rusak:
             raise SystemExit(f"Kebanyakan perusahaan tidak bisa dihubungi ({rusak} gagal, {n['ok']} berhasil). Hasil lama dipertahankan.")
+        self.kemajuan("Menyimpan hasil")
         return gagal
 
 

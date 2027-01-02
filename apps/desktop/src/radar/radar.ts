@@ -1,5 +1,5 @@
 /** Kapan lowongan diambil: tiap pukul 06.00 WIB selama aplikasi menyala, dan yang terlewat dikejar saat dibuka. */
-import { hariIni, type Kriteria, type StatusRadar } from "@rolecub/core";
+import { hariIni, type Kriteria, type RincianRadar, type StatusRadar } from "@rolecub/core";
 import { type Db, setelan } from "../db";
 import { Galat } from "../galat";
 import { bacaKriteria, terapkanKriteria } from "./kriteria";
@@ -31,6 +31,7 @@ export class Radar implements Sumber {
   private kemajuan = "";
   private tersimpan = 0;
   private kabar: string | null = null;
+  private rincian?: RincianRadar;
   private hentikan?: () => void;
 
   constructor(private db: Db, private jalankan: Jalankan, private siarkan: (status: StatusRadar) => void, private kini = Date.now) {}
@@ -44,6 +45,7 @@ export class Radar implements Sumber {
       berjalan: this.berjalan,
       kemajuan: this.kemajuan,
       tersimpan: this.tersimpan,
+      rincian: this.rincian ?? JSON.parse(this.baca("rincian") ?? "null"),
       kabar: this.berjalan ? this.kabar : null,
       gagal: this.berjalan ? null : this.baca("gagal"),
       cobaLagi: this.berjalan ? null : iso(this.baca("coba_lagi")),
@@ -88,8 +90,10 @@ export class Radar implements Sumber {
   private terima(pesan: PesanRadar) {
     if (!this.berjalan) return;
     this.kabar = new Date(this.kini()).toISOString();
-    if ("kemajuan" in pesan) this.kemajuan = pesan.kemajuan;
-    else if ("tersimpan" in pesan) this.tersimpan += pesan.tersimpan;
+    if ("kemajuan" in pesan) {
+      this.kemajuan = pesan.kemajuan;
+      this.rincian = pesan.rincian ?? this.rincian;
+    } else if ("tersimpan" in pesan) this.tersimpan += pesan.tersimpan;
     else {
       this.berjalan = false;
       this.kemajuan = "";
@@ -97,6 +101,7 @@ export class Radar implements Sumber {
       const kini = this.kini();
       if ("selesai" in pesan) {
         this.tulis("selesai", String(kini));
+        if (this.rincian) this.tulis("rincian", JSON.stringify(this.rincian));
         for (const k of ["hari", "gagal", "coba_lagi", "percobaan", "menyerah"]) this.tulis(k, null);
       } else {
         const ke = Number(this.baca("percobaan")) + 1;

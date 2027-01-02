@@ -28,6 +28,17 @@ export type Papan = readonly [sistem: Sistem, nama: string];
 
 export const alamatApi = ([sistem, nama]: Papan) => API[sistem].replace("{}", encodeURIComponent(nama));
 
+const HALAMAN: Record<Sistem, string> = {
+  greenhouse: "https://job-boards.greenhouse.io/{}",
+  lever: "https://jobs.lever.co/{}",
+  "lever-eu": "https://jobs.eu.lever.co/{}",
+  ashby: "https://jobs.ashbyhq.com/{}",
+  workable: "https://apply.workable.com/{}/",
+  recruitee: "https://{}.recruitee.com/",
+};
+/** Halaman karier yang bisa dibuka di browser. */
+export const halamanKarier = (sistem: string, nama: string) => (Object.hasOwn(HALAMAN, sistem) ? HALAMAN[sistem as Sistem].replace("{}", encodeURIComponent(nama)) : undefined);
+
 export const SITUS: Record<string, Sistem> = {
   "boards.greenhouse.io": "greenhouse",
   "job-boards.greenhouse.io": "greenhouse",

@@ -27,7 +27,7 @@ env.RADAR_DIR = mkdtempSync(path.join(tmpdir(), "radar-"));
 writeFileSync(
   path.join(env.RADAR_DIR, "radar.py"),
   `import json, sys, time
-print(json.dumps({"kemajuan": "hari " + sys.argv[-1] + " " + str(len([t for t in json.loads(sys.argv[sys.argv.index("--tambahan") + 1]) if "${tanda}" in t[1]]))}), flush=True)
+print(json.dumps({"kemajuan": "hari " + sys.argv[-1] + " " + str(len([t for t in json.loads(sys.argv[sys.argv.index("--tambahan") + 1]) if "${tanda}" in t[1]])), "rincian": {"sumber": [{"sistem": "lever", "keadaan": "jalan", "lowongan": 5, "perusahaan": 2}], "perusahaan": {"selesai": 2, "total": 9}, "terbaru": []}}), flush=True)
 time.sleep(1.5)
 raise SystemExit("internet mati")`,
 );
@@ -335,6 +335,7 @@ test("antrean: kemajuan disiarkan, mulai ganda ditolak, yang gagal dijadwalkan u
   await radar.mulai();
   const jalan = await tunggu((s) => s.kemajuan === `hari ${hari} 1`);
   expect(Math.abs(Date.now() - Date.parse(jalan.kabar))).toBeLessThan(10_000);
+  expect(jalan.rincian.perusahaan).toEqual({ selesai: 2, total: 9 });
   await expect(radar.mulai()).rejects.toThrow("sedang berjalan");
   const gagal = await tunggu((s) => !s.berjalan && s.gagal);
   expect(gagal.gagal).toBe("internet mati");

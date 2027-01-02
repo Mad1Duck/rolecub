@@ -91,7 +91,10 @@ export class RadarPekerja implements OnInit, OnDestroy {
         if ("hasil" in isi) {
           await simpanLowongan(this.db, isi.hasil);
           kemajuan.tersimpan += isi.hasil.length;
-        } else kemajuan.teks = isi.kemajuan;
+        } else {
+          kemajuan.teks = isi.kemajuan;
+          kemajuan.rincian = isi.rincian;
+        }
         await job.updateProgress({ ...kemajuan, pada: Date.now() });
         await this.radar.siarkan();
       }

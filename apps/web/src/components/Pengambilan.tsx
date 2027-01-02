@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { desktop } from "@/desktop";
 import { attempt } from "@/useLoad";
 import { useLive } from "@/useLive";
+import { RincianPengambilan } from "./RincianPengambilan";
 
 const jam = (waktu: string) => new Date(waktu).toLocaleString("id-ID", { weekday: "long", hour: "2-digit", minute: "2-digit" });
 
@@ -42,6 +43,7 @@ function useMacet(sejak?: string | null) {
 export function Pengambilan({ onHasil }: { onHasil: () => void }) {
   const { data, setData, tersambung } = useLive<StatusRadar>("/radar");
   const sebelumnya = useRef<string>(undefined);
+  const [buka, setBuka] = useState(false);
 
   useEffect(() => {
     if (!data) return;
@@ -60,10 +62,17 @@ export function Pengambilan({ onHasil }: { onHasil: () => void }) {
       <p role="status" className={`order-last w-full text-[13px] lg:order-none lg:w-auto lg:flex-1 lg:text-right ${kini?.warna === "masalah" ? "text-danger" : "text-muted"}`}>
         {kini && <span aria-hidden className={`mr-2 inline-block size-2 rounded-full align-middle ${WARNA[kini.warna]}`} />}
         {kini?.teks}
+        {pengambilan?.rincian && <> <button type="button" className="cursor-pointer font-semibold whitespace-nowrap text-accent underline" onClick={() => setBuka(true)}>Rincian</button></>}
       </p>
-      {desktop && <Button variant="outline" className="max-lg:px-2.5" disabled={berjalan || !tersambung || !data} onClick={() => void attempt(async () => setData(await api<StatusRadar>("/radar")))}>
+      {desktop && <Button variant="outline" className="max-lg:px-2.5" disabled={berjalan || !tersambung || !data} onClick={() => void attempt(async () => {
+        const baru = await api<StatusRadar>("/radar");
+        setData(baru);
+        // yang sedang berjalan langsung diperlihatkan kemajuannya
+        if ((baru.server ?? baru).berjalan) setBuka(true);
+      })}>
         <RefreshCw className={berjalan ? "animate-spin motion-reduce:animate-none" : ""} /> <span className="max-sm:sr-only">{berjalan ? kerja : diam}</span>
       </Button>}
+      {buka && pengambilan && kini && <RincianPengambilan status={pengambilan} ringkas={kini.teks} macet={macet} onTutup={() => setBuka(false)} />}
     </>
   );
 }

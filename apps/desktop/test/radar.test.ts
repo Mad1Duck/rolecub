@@ -179,6 +179,10 @@ test("situs lowongan: disimpan per halaman, yang putus dicoba sekali lagi, dan t
     },
   }).jalan();
   assert.deepEqual(dibuka, ["himalayas", "remoteok", "remoteok"]);
+  const keadaan = s.laporan.filter((k) => k.rincian).map((k) => k.rincian.sumber.slice(0, 2).map((x: any) => `${x.keadaan} ${x.lowongan}`).join(", "));
+  assert.equal(keadaan[0], "menunggu 0, menunggu 0");
+  for (const k of ["jalan 2, menunggu 0", "selesai 2, gagal 1"]) assert.ok(keadaan.includes(k), k);
+  assert.equal(keadaan.at(-1), "selesai 2, selesai 1");
   assert.deepEqual(daftarLowongan(s.db).map((b) => [b.perusahaan, b.sistem, b.lokasi, b.posting, b.link]), [
     ["Lain", "remoteok", "Worldwide", "2026-12-29", "https://r.test/1"],
     ["Acme", "himalayas", "Worldwide", "2026-12-30", "https://h.test/1?utm_source=api"],
