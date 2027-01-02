@@ -131,7 +131,7 @@ export default function App({ akun }: { akun?: Pengguna }) {
           Rolecub
         </h1>
         {baris && (
-          <span className="text-[13px] text-muted max-sm:hidden">
+          <span className="text-[13px] whitespace-nowrap text-muted max-sm:hidden lg:max-xl:hidden">
             {baris.filter(terkirim).length}/{TARGET_LAMARAN} dilamar
           </span>
         )}

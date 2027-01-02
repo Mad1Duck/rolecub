@@ -9,19 +9,23 @@ import { RincianPengambilan } from "./RincianPengambilan";
 
 const jam = (waktu: string) => new Date(waktu).toLocaleString("id-ID", { weekday: "long", hour: "2-digit", minute: "2-digit" });
 
-type Keadaan = { warna: "jalan" | "diam" | "masalah"; teks: string };
+/** `singkat` untuk kepala halaman, harus muat satu baris. `teks` lengkapnya di panel Rincian. */
+type Keadaan = { warna: "jalan" | "diam" | "masalah"; singkat: string; teks: string };
+
+/** Baru 100% kalau benar-benar selesai: sesudah perusahaan terakhir masih ada yang dikerjakan. */
+const persen = (s: StatusRadar) => (s.rincian?.perusahaan.total ? ` ${Math.min(99, Math.floor((s.rincian.perusahaan.selesai / s.rincian.perusahaan.total) * 100))}%` : "");
 
 function keadaan(s: StatusRadar, macet: boolean): Keadaan {
   if (s.sinkron) {
-    if (s.berjalan) return { warna: "jalan", teks: "Menyamakan dengan server" };
-    if (s.gagal) return { warna: "masalah", teks: s.gagal };
+    if (s.berjalan) return { warna: "jalan", singkat: "Menyamakan dengan server", teks: "Menyamakan dengan server" };
+    if (s.gagal) return { warna: "masalah", singkat: "Gagal menyamakan", teks: s.gagal };
     if (s.server) return keadaan(s.server, macet);
   }
-  if (macet) return { warna: "masalah", teks: s.berjalan ? `Pengambilan terhenti, tidak ada kemajuan sejak ${jam(s.kabar!)}` : `Jadwal ${jam(s.berikutnya!)} terlewat, pengambilan di server mati` };
-  if (s.berjalan) return { warna: "jalan", teks: `Sedang berjalan · ${s.kemajuan}` };
-  if (s.gagal) return { warna: "masalah", teks: `Pengambilan gagal: ${s.gagal}${s.cobaLagi ? ` Dicoba lagi ${jam(s.cobaLagi)}.` : ""}` };
+  if (macet) return { warna: "masalah", singkat: s.berjalan ? "Pengambilan terhenti" : "Jadwal terlewat", teks: s.berjalan ? `Pengambilan terhenti, tidak ada kemajuan sejak ${jam(s.kabar!)}` : `Jadwal ${jam(s.berikutnya!)} terlewat, pengambilan di server mati` };
+  if (s.berjalan) return { warna: "jalan", singkat: `Mengambil lowongan${persen(s)}`, teks: `Sedang berjalan · ${s.kemajuan}` };
+  if (s.gagal) return { warna: "masalah", singkat: "Pengambilan gagal", teks: `Pengambilan gagal: ${s.gagal}${s.cobaLagi ? ` Dicoba lagi ${jam(s.cobaLagi)}.` : ""}` };
   const terakhir = s.selesai ? `Selesai ${jam(s.selesai)}` : "Belum pernah diambil";
-  return { warna: "diam", teks: `${terakhir} · ${s.berikutnya ? `berikutnya ${jam(s.berikutnya)}` : "otomatis mati"}` };
+  return { warna: "diam", singkat: terakhir, teks: `${terakhir} · ${s.berikutnya ? `berikutnya ${jam(s.berikutnya)}` : "otomatis mati"}` };
 }
 
 const WARNA = { jalan: "bg-accent animate-pulse motion-reduce:animate-none", diam: "bg-muted opacity-50", masalah: "bg-danger" };
@@ -55,14 +59,14 @@ export function Pengambilan({ onHasil }: { onHasil: () => void }) {
   const berjalan = data?.berjalan ?? false;
   const pengambilan = data?.server ?? data;
   const macet = useMacet(pengambilan?.berjalan ? pengambilan.kabar : pengambilan?.berikutnya);
-  const kini: Keadaan | undefined = !tersambung ? { warna: "masalah", teks: "Sambungan terputus, menyambung ulang" } : data && keadaan(data, macet);
+  const kini: Keadaan | undefined = !tersambung ? { warna: "masalah", singkat: "Sambungan terputus", teks: "Sambungan terputus, menyambung ulang" } : data && keadaan(data, macet);
   const [kerja, diam] = data?.sinkron ? ["Memperbarui", "Perbarui"] : ["Mengambil", "Ambil"];
   return (
     <>
-      <p role="status" className={`order-last w-full text-[13px] lg:order-none lg:w-auto lg:flex-1 lg:text-right ${kini?.warna === "masalah" ? "text-danger" : "text-muted"}`}>
-        {kini && <span aria-hidden className={`mr-2 inline-block size-2 rounded-full align-middle ${WARNA[kini.warna]}`} />}
-        {kini?.teks}
-        {pengambilan?.rincian && <> <button type="button" className="cursor-pointer font-semibold whitespace-nowrap text-accent underline" onClick={() => setBuka(true)}>Rincian</button></>}
+      <p role="status" className={`order-last flex w-full min-w-0 items-center gap-2 text-[13px] whitespace-nowrap lg:order-none lg:w-auto lg:flex-1 lg:justify-end ${kini?.warna === "masalah" ? "text-danger" : "text-muted"}`}>
+        {kini && <span aria-hidden className={`size-2 shrink-0 rounded-full ${WARNA[kini.warna]}`} />}
+        <span className="truncate tabular-nums">{kini?.singkat}</span>
+        {pengambilan && <button type="button" className="shrink-0 cursor-pointer font-semibold text-accent hover:underline" onClick={() => setBuka(true)}>Rincian</button>}
       </p>
       {desktop && <Button variant="outline" className="max-lg:px-2.5" disabled={berjalan || !tersambung || !data} onClick={() => void attempt(async () => {
         const baru = await api<StatusRadar>("/radar");
